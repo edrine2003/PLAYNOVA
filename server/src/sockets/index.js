@@ -78,10 +78,25 @@ function initSockets(server, corsOrigin) {
         if (!origin) return cb(null, true);
         const allowed =
           origin === corsOrigin ||
-          /https:\/\/.*\.onrender\.com$/.test(origin);
+          /https:\/\/.*\.onrender\.com$/.test(origin) ||
+          /https:\/\/.*\.pages\.dev$/.test(origin) ||
+          /https:\/\/.*\.workers\.dev$/.test(origin) ||
+          /https:\/\/.*\.cloudflare\.com$/.test(origin);
         cb(allowed ? null : new Error('Socket CORS blocked'), allowed);
       },
       credentials: true,
+    },
+    // Optimised for high-latency / unstable mobile connections
+    pingTimeout:   60000,   // 60s before declaring client dead
+    pingInterval:  25000,   // ping every 25s
+    upgradeTimeout: 30000,  // allow 30s for transport upgrade
+    maxHttpBufferSize: 1e6, // 1MB max message size
+    transports: ['websocket', 'polling'],
+    allowUpgrades: true,
+    // Polling options for networks where WS is blocked
+    httpCompression: true,
+    perMessageDeflate: {
+      threshold: 1024,
     },
   });
   global._io = io_;

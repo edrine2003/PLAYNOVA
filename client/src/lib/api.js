@@ -1,18 +1,44 @@
 import axios from 'axios'
 
-// Backend URL — works in dev (proxy) and production (Render backend)
+/**
+ * API base URL resolution:
+ *
+ * 1. VITE_API_URL env var (set at build time by Render/Cloudflare) → use that
+ * 2. Running on localhost → use Vite proxy (/api)
+ * 3. Production fallback → use the known backend URL
+ *
+ * If a Cloudflare Worker proxy is deployed, set VITE_API_URL to the
+ * worker URL (e.g. playnova-api-proxy.workers.dev) so all traffic goes
+ * through Cloudflare — which is not blocked by Ugandan ISPs.
+ */
 function getBaseURL() {
-  // If explicitly set at build time, use it
   if (import.meta.env.VITE_API_URL) {
-    return `https://${import.meta.env.VITE_API_URL}/api`
+    // Could be a Cloudflare Worker URL or direct backend URL
+    const url = import.meta.env.VITE_API_URL
+    // If it already includes /api, use as-is
+    if (url.includes('/api')) return url.startsWith('http') ? url : `https://${url}`
+    return `https://${url}/api`
   }
-  // In production on Render, the backend is at matatu-king.onrender.com
   if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-    return 'https://matatu-king.onrender.com/api'
+    return 'https://playnova-api.onrender.com/api'
   }
-  // Local dev — Vite proxy
   return '/api'
 }
+
+function getWSBaseURL() {
+  if (import.meta.env.VITE_API_URL) {
+    const url = import.meta.env.VITE_API_URL
+    // Strip /api suffix for WebSocket base
+    const base = url.replace('/api', '').replace(/\/$/, '')
+    return base.startsWith('http') ? base.replace(/^http/, 'https') : `https://${base}`
+  }
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+    return 'https://playnova-api.onrender.com'
+  }
+  return window.location.origin
+}
+
+export const WS_BASE_URL = getWSBaseURL()
 
 const api = axios.create({ baseURL: getBaseURL() })
 

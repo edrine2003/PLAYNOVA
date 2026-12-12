@@ -42,15 +42,16 @@ const server = http.createServer(app);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
-// Accept requests from the configured origin AND any *.onrender.com subdomain
-// (so the preview URLs work during testing before a custom domain is set)
+// Accept requests from configured origin AND Cloudflare/Render preview domains
 const allowedOrigins = [
   config.clientOrigin,
   /https:\/\/.*\.onrender\.com$/,
+  /https:\/\/.*\.pages\.dev$/,
+  /https:\/\/.*\.workers\.dev$/,
 ];
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin) return cb(null, true); // curl / server-to-server
+    if (!origin) return cb(null, true);
     const ok = allowedOrigins.some(o =>
       typeof o === 'string' ? o === origin : o.test(origin)
     );

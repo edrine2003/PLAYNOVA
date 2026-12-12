@@ -1,0 +1,7 @@
+name = "playnova-api-proxy"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+BACKEND_URL = "https://playnova-api.onrender.com"
