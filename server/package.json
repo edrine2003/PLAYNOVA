@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node src/index.js",
     "start": "node src/index.js",
+    "build": "npx prisma db push",
     "db:push": "prisma db push",
     "db:generate": "prisma generate"
   },
