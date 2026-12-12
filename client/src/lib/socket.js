@@ -26,8 +26,20 @@ export function connectSocket(token) {
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
   })
-  socket.on('connect', () => console.log('[socket] connected'))
+
+  socket.on('connect', () => {
+    console.log('[socket] connected:', socket.id)
+    // Re-join any active game room on reconnect
+    const activeRoom = sessionStorage.getItem('pz_active_room')
+    const activeGame = sessionStorage.getItem('pz_active_game')
+    if (activeRoom && activeGame) {
+      socket.emit(`${activeGame}:rejoin`, { roomCode: activeRoom })
+      socket.emit('room:join', { roomCode: activeRoom })
+      console.log(`[socket] auto-rejoined ${activeGame} room ${activeRoom}`)
+    }
+  })
   socket.on('disconnect', (r) => console.log('[socket] disconnected:', r))
+
   return socket
 }
 

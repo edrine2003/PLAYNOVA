@@ -1,5 +1,5 @@
 services:
-  # ── Backend (Node + Socket.IO) ───────────────────────────────────────────
+  # ── Backend (Node + Socket.IO) ────────────────────────────────────────────
   - type: web
     name: playzone-api
     runtime: node
@@ -13,25 +13,21 @@ services:
       - key: PORT
         value: 10000
       - key: DATABASE_URL
-        value: file:./data/prod.db
+        value: file:./prod.db        # change to PostgreSQL URL when ready
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 7d
       - key: CLIENT_ORIGIN
-        value: https://playzone-ug.onrender.com   # update after frontend deploys
+        value: https://matatu-king-1.onrender.com
       - key: VAPID_PUBLIC_KEY
-        sync: false   # set manually in dashboard
+        sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
       - key: VAPID_SUBJECT
         value: mailto:admin@playzone.ug
-    disk:
-      name: db-data
-      mountPath: /opt/render/project/src/server/data
-      sizeGB: 1
 
-  # ── Frontend (React static site) ────────────────────────────────────────
+  # ── Frontend (React static site) ─────────────────────────────────────────
   - type: web
     name: playzone-ug
     runtime: static
@@ -40,19 +36,26 @@ services:
     staticPublishPath: dist
     plan: free
     headers:
-      - path: /*
-        name: Cache-Control
-        value: no-cache
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      - path: /*
+        name: Cache-Control
+        value: no-cache
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        fromService:
-          type: web
-          name: playzone-api
-          property: host
+        value: playzone-api.onrender.com
+
+# ── PostgreSQL (upgrade path — uncomment when ready) ─────────────────────────
+# databases:
+#   - name: playzone-db
+#     plan: free
+#     databaseName: playzone
+#     user: playzone
+# Then set DATABASE_URL to the internal connection string from the DB service.
+# In server/prisma/schema.prisma change provider from "sqlite" to "postgresql".
+# Run: npx prisma migrate dev --name init

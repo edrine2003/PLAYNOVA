@@ -12,6 +12,8 @@ import LudoBoard from '../components/LudoBoard'
 import SpectatorBanner from '../components/SpectatorBanner'
 import InGameChat from '../components/InGameChat'
 import DiceRoller from '../components/DiceRoller'
+import SoundToggle from '../components/SoundToggle'
+import { sounds } from '../lib/sounds'
 
 // ─── constants ────────────────────────────────────────────────────────────────
 const COLOR_STYLE = {
@@ -176,9 +178,30 @@ export default function LudoGame() {
 
   useEffect(() => {
     if (!socket) return
+    // Track for auto-reconnect
+    sessionStorage.setItem('pz_active_room', code)
+    sessionStorage.setItem('pz_active_game', 'ludo')
     socket.emit('ludo:rejoin', { roomCode: code })
-    const onState = ({ view: v }) => { if (v) setView(v) }
-    const onGameover = g => setGameResult(g)
+    const onState = ({ view: v }) => {
+      if (v) {
+        // Detect piece captures and moves for sounds
+        if (view && v.pieces) {
+          const prevPieces = view.pieces
+          const myColor2 = v.colorOf?.[me?.id]
+          if (myColor2 && prevPieces[myColor2]) {
+            const prev = prevPieces[myColor2]
+            const curr = v.pieces[myColor2]
+            const moved = curr.some((p, i) => p !== prev[i] && p !== -1 && p !== 999)
+            if (moved) sounds.pieceMove()
+          }
+        }
+        setView(v)
+      }
+    }
+    const onGameover = g => {
+      g.winnerId === me?.id ? sounds.win() : sounds.lose()
+      setGameResult(g)
+    }
     const onErr = e => toast.error(e.message)
     socket.on('ludo:state', onState)
     socket.on('ludo:gameover', onGameover)
@@ -195,7 +218,8 @@ export default function LudoGame() {
   const handleStart = () => socket?.emit('ludo:start', { roomCode: code })
   const handleRoll  = () => {
     setRolling(true)
-    setTimeout(() => setRolling(false), 700)
+    sounds.diceRoll()
+    setTimeout(() => { setRolling(false); sounds.diceLand() }, 700)
     socket?.emit('ludo:roll', { roomCode: code })
   }
   const handleMove  = (pieceIndex) => socket?.emit('ludo:move', { roomCode: code, pieceIndex })
@@ -247,6 +271,7 @@ export default function LudoGame() {
           )}
         </div>
         <button className="btn btn-ghost btn-sm" onClick={handleForfeit}>Forfeit</button>
+          <SoundToggle />
       </div>
 
       {isSpectator && (

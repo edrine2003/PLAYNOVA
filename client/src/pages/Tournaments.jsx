@@ -16,7 +16,7 @@ const STATUS_BADGE = {
 
 function CreateModal({ onClose }) {
   const qc = useQueryClient()
-  const [form, setForm] = useState({ name: '', gameType: 'matatu', maxPlayers: 8 })
+  const [form, setForm] = useState({ name: '', gameType: 'matatu', maxPlayers: 8, format: 'single-elimination' })
   const [err, setErr] = useState('')
 
   const mutation = useMutation({
@@ -50,6 +50,20 @@ function CreateModal({ onClose }) {
           </div>
         </div>
 
+        <div className="input-group" style={{ marginBottom: '1rem' }}>
+          <span className="input-label">Format</span>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button onClick={() => setForm(p => ({ ...p, format: 'single-elimination' }))}
+              className={`btn btn-sm ${form.format === 'single-elimination' ? 'btn-primary' : 'btn-ghost'}`}>
+              🏆 Single Elimination
+            </button>
+            <button onClick={() => setForm(p => ({ ...p, format: 'round-robin' }))}
+              className={`btn btn-sm ${form.format === 'round-robin' ? 'btn-primary' : 'btn-ghost'}`}>
+              🔄 Round Robin
+            </button>
+          </div>
+        </div>
+
         <div className="input-group" style={{ marginBottom: '1.5rem' }}>
           <span className="input-label">Max Players</span>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -71,7 +85,63 @@ function CreateModal({ onClose }) {
 }
 
 function BracketView({ bracket, users, myId }) {
-  if (!bracket?.rounds?.length) return <p className="text-muted text-sm">Bracket not yet generated.</p>
+  if (!bracket?.rounds?.length && !bracket?.matches?.length) return <p className="text-muted text-sm">Bracket not yet generated.</p>
+
+  // Round-robin: show match grid + standings table
+  if (bracket.type === 'round-robin') {
+    return (
+      <div>
+        {/* Standings */}
+        {bracket.standings?.length > 0 && (
+          <div style={{ marginBottom: '1rem' }}>
+            <div className="text-xs font-semibold text-muted" style={{ marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Standings
+            </div>
+            <div className="flex-col gap-xs">
+              {bracket.standings.map((s, i) => {
+                const u = users?.[s.playerId]
+                const isMe = s.playerId === myId
+                return (
+                  <div key={s.playerId} style={{
+                    display: 'flex', alignItems: 'center', gap: '0.6rem',
+                    padding: '0.4rem 0.6rem',
+                    background: isMe ? 'rgba(139,92,246,0.1)' : 'var(--bg-raised)',
+                    border: `1px solid ${isMe ? 'rgba(139,92,246,0.3)' : 'var(--border)'}`,
+                    borderRadius: 6,
+                  }}>
+                    <span style={{ width: 20, fontWeight: 700, color: i === 0 ? 'var(--gold)' : 'var(--text-muted)' }}>{i + 1}</span>
+                    <span className="avatar avatar-sm" style={{ background: u?.avatar?.color, width: 22, height: 22, fontSize: '0.65rem' }}>{u?.avatar?.emoji}</span>
+                    <span className="text-sm font-semibold" style={{ flex: 1 }}>{u?.username || s.playerId?.slice(-6)}</span>
+                    <span className="badge badge-purple text-xs">{s.points} pts</span>
+                    <span className="text-xs text-muted">{s.wins}W {s.draws}D {s.losses}L</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+        {/* Match list */}
+        <div className="flex-col gap-xs">
+          {bracket.matches?.map(m => {
+            const u1 = users?.[m.player1]
+            const u2 = users?.[m.player2]
+            return (
+              <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.35rem 0.6rem', background: 'var(--bg-raised)', border: '1px solid var(--border)', borderRadius: 6, fontSize: '0.78rem' }}>
+                <span style={{ flex: 1 }}>{u1?.username || '?'} vs {u2?.username || '?'}</span>
+                {m.status === 'done' ? (
+                  <span className="badge badge-green text-xs">{m.isDraw ? 'Draw' : `${users?.[m.winner]?.username} wins`}</span>
+                ) : m.roomCode ? (
+                  <a href={`/room/${m.roomCode}`} className="btn btn-primary btn-sm" style={{ fontSize: '0.68rem' }}>Play</a>
+                ) : (
+                  <span className="badge badge-muted text-xs">Pending</span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div style={{ overflowX: 'auto', paddingBottom: '0.5rem' }}>

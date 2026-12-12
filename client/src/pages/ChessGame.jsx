@@ -13,6 +13,8 @@ import { toast } from '../store/uiStore'
 import ChessClock from '../components/ChessClock'
 import SpectatorBanner from '../components/SpectatorBanner'
 import InGameChat from '../components/InGameChat'
+import SoundToggle from '../components/SoundToggle'
+import { sounds } from '../lib/sounds'
 
 // ─── Piece glyphs ─────────────────────────────────────────────────────────────
 const PIECE_UNICODE = {
@@ -225,17 +227,26 @@ export default function ChessGame() {
 
   useEffect(() => {
     if (!socket) return
+    sessionStorage.setItem('pz_active_room', code)
+    sessionStorage.setItem('pz_active_game', 'chess')
     socket.emit('chess:rejoin', { roomCode: code })
     const onState = ({ view: v }) => {
       if (v) {
         setView(v)
         if (v.moveHistory?.length > 0) {
-          const last = v.moveHistory[v.moveHistory.length - 1]
-          setLastMove(null) // updated via full FEN
+          const lastSan = v.moveHistory[v.moveHistory.length - 1]
+          // Detect captures (SAN contains 'x'), checks ('+'), mate ('#')
+          if (lastSan.includes('#')) { sounds.win(); }
+          else if (lastSan.includes('+')) sounds.check()
+          else if (lastSan.includes('x')) sounds.chessCapture()
+          else sounds.chessMove()
         }
       }
     }
-    const onGameover = g => setGameResult(g)
+    const onGameover = g => {
+      setGameResult(g)
+      g.winnerId === me?.id ? sounds.win() : sounds.lose()
+    }
     const onErr = e => toast.error(e.message)
     socket.on('chess:state', onState)
     socket.on('chess:gameover', onGameover)
@@ -354,6 +365,7 @@ export default function ChessGame() {
           {!isSpectator && (
             <button className="btn btn-ghost btn-sm" onClick={handleResign}>Resign</button>
           )}
+          <SoundToggle />
         </div>
       </div>
 

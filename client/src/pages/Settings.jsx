@@ -5,11 +5,13 @@ import useAuthStore from '../store/authStore'
 import api from '../lib/api'
 import { toast } from '../store/uiStore'
 import NotificationSettings from '../components/NotificationSettings'
+import { toggleMute, isSoundMuted } from '../lib/sounds'
 
 export default function Settings() {
   const user    = useAuthStore(s => s.user)
   const logout  = useAuthStore(s => s.logout)
   const navigate = useNavigate()
+  const [muted, setMuted] = useState(isSoundMuted())
 
   const [pwForm, setPwForm] = useState({ current: '', newPw: '', confirm: '' })
   const [pwError, setPwError] = useState('')
@@ -97,6 +99,26 @@ export default function Settings() {
 
         {/* Notifications */}
         <NotificationSettings />
+
+        {/* Sound settings */}
+        <div className="card" style={{ marginTop: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
+            <span style={{ fontSize: '1.2rem' }}>🔊</span>
+            <h3 style={{ marginBottom: 0 }}>Sound Effects</h3>
+            <span className={`badge ${muted ? 'badge-muted' : 'badge-green'}`}>
+              {muted ? 'Off' : 'On'}
+            </span>
+          </div>
+          <p className="text-sm text-secondary" style={{ marginBottom: '1rem' }}>
+            In-game sounds: card plays, dice rolls, win fanfare, achievement unlocks.
+          </p>
+          <button
+            className={`btn btn-sm ${muted ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => { const next = toggleMute(); setMuted(next) }}
+          >
+            {muted ? '🔊 Enable Sounds' : '🔇 Mute Sounds'}
+          </button>
+        </div>
 
         {/* Danger zone */}
         <div className="card" style={{ marginTop: '1rem', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.04)' }}>

@@ -133,10 +133,11 @@ function newGame(playerIds) {
     colorOf,
     pieces,
     turnIndex: 0,
-    dice: null,         // current roll (null = not yet rolled this turn)
-    bonusRoll: false,   // earned a re-roll (from 6)
+    dice: null,
+    bonusRoll: false,
     winner: null,
     log: [`Ludo started. Players: ${playerIds.join(', ')}`],
+    moveLog: [{ type: 'start', ts: Date.now() }],
   };
 }
 
@@ -202,6 +203,8 @@ function rollDiceAction(state, playerId) {
   const roll = rollDice();
   state.dice = roll;
   state.log.push(`${playerId} rolled a ${roll}`);
+  if (!state.moveLog) state.moveLog = [];
+  state.moveLog.push({ type: 'roll', playerId, roll, ts: Date.now() });
 
   // Check if no moves available
   const moves = availableMoves(state);
@@ -240,6 +243,8 @@ function movePiece(state, playerId, pieceIndex) {
   } else {
     state.log.push(`${playerId} moved piece ${pieceIndex + 1} from ${from} to ${to}`);
   }
+  if (!state.moveLog) state.moveLog = [];
+  state.moveLog.push({ type: 'move', playerId, pieceIndex, from, to, roll, ts: Date.now() });
 
   // Capture: check if any opponent piece is on `to` (non-safe main ring square)
   if (isMain(to) && !SAFE.has(to)) {

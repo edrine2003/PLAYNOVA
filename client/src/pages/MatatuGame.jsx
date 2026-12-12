@@ -25,6 +25,8 @@ import api from '../lib/api'
 import { toast } from '../store/uiStore'
 import SpectatorBanner from '../components/SpectatorBanner'
 import InGameChat from '../components/InGameChat'
+import SoundToggle from '../components/SoundToggle'
+import { sounds } from '../lib/sounds'
 import '../components/CardAnimations.css'
 
 // ─── card appearance helpers ─────────────────────────────────────────────────
@@ -293,7 +295,19 @@ export default function MatatuGame() {
   // ── Socket events ──
   useEffect(() => {
     if (!socket) return
+    // Track active game for auto-reconnect
+    sessionStorage.setItem('pz_active_room', code)
+    sessionStorage.setItem('pz_active_game', 'matatu')
     socket.emit('matatu:rejoin', { roomCode: code })
+    return () => {
+      sessionStorage.removeItem('pz_active_room')
+      sessionStorage.removeItem('pz_active_game')
+    }
+  }, [socket, code])
+
+  // ── Socket event handlers ──
+  useEffect(() => {
+    if (!socket) return
 
     const onState = ({ roomCode: rc, view: v, generic: g }) => {
       if (rc !== code) return
@@ -308,12 +322,14 @@ export default function MatatuGame() {
 
     const onStarting = ({ roomCode: rc }) => {
       if (rc !== code) return
+      sounds.countdown()
       toast.info('Game is starting!')
       setStarting(false)
     }
 
     const onGameover = (result) => {
       if (result.roomCode !== code) return
+      result.winnerId === me?.id ? sounds.win() : sounds.lose()
       setGameResult(result)
     }
 
@@ -366,6 +382,8 @@ export default function MatatuGame() {
     if (!selectedCard) return
     setLastPlayedCard(selectedCard)
     setTimeout(() => setLastPlayedCard(null), 500)
+    const isSpecial = ['8','J','Q','K','A','1'].includes(selectedCard.rank)
+    isSpecial ? sounds.specialCard() : sounds.cardPlay()
     if (selectedCard.rank === '8') {
       socket.emit('matatu:play', { roomCode: code, card: selectedCard })
     } else {
@@ -375,6 +393,7 @@ export default function MatatuGame() {
   }
 
   const handleDraw = () => {
+    sounds.cardDraw()
     socket.emit('matatu:draw', { roomCode: code })
     setSelectedCard(null)
   }
@@ -482,6 +501,7 @@ export default function MatatuGame() {
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           {isSpectator && <SpectatorBanner />}
           {!isSpectator && <button className="btn btn-ghost btn-sm" onClick={handleForfeit}>Forfeit</button>}
+          <SoundToggle />
         </div>
       </div>
 

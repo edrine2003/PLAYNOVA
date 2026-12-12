@@ -77,15 +77,13 @@ function newGame(playerIds, options = {}) {
     activeRank: first.rank,
     turnIndex: 0,
     direction: 1,
-    // pending penalty for the next player (e.g. from J = +2)
     pendingDraws: 0,
     pendingSkip: false,
-    // set when an 8 is played and awaiting a suit choice
     awaitingSuitPick: false,
-    // "kampala" (K) moment: after everyone draws, same player continues
     lastEvent: null,
     winner: null,
     log: [`Game started. First card: ${cardId(first)}`],
+    moveLog: [{ type: 'start', card: first, ts: Date.now() }],  // replay log
   };
 
   return state;
@@ -221,6 +219,8 @@ function playCard(state, playerId, card, suitChoice) {
   state.activeRank = played.rank;
   state.activeSuit = played.suit;
   state.log.push(`${playerId} played ${cardId(played)}`);
+  if (!state.moveLog) state.moveLog = [];
+  state.moveLog.push({ type: 'play', playerId, card: played, suitChoice: suitChoice || null, ts: Date.now() });
 
   // Win check
   if (hand.length === 0) {
@@ -293,6 +293,8 @@ function drawCard(state, playerId) {
 
   drawFrom(state, playerId, 1);
   state.log.push(`${playerId} drew a card.`);
+  if (!state.moveLog) state.moveLog = [];
+  state.moveLog.push({ type: 'draw', playerId, ts: Date.now() });
 
   // If the drawn card is playable, the player may still play it this turn
   const drawn = state.hands[playerId][state.hands[playerId].length - 1];

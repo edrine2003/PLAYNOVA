@@ -4,6 +4,7 @@ const prisma = require('../db');
 const { requireAuth } = require('../utils/auth');
 const { avatarFor } = require('../utils/serialize');
 const tEngine = require('../games/tournament/engine');
+const { createRoundRobin, recordRRResult, pendingRRMatches } = require('../games/tournament/roundRobin');
 
 const router = express.Router();
 
@@ -12,8 +13,9 @@ function roomCode() {
 }
 
 const createSchema = z.object({
-  name: z.string().trim().min(3).max(50),
-  gameType: z.enum(['matatu', 'ludo', 'chess']),
+  name:       z.string().trim().min(3).max(50),
+  gameType:   z.enum(['matatu', 'ludo', 'chess']),
+  format:     z.enum(['single-elimination', 'round-robin']).optional().default('single-elimination'),
   maxPlayers: z.number().int().refine(n => [4, 8].includes(n), { message: 'maxPlayers must be 4 or 8' }),
 });
 
@@ -35,11 +37,19 @@ router.get('/', requireAuth, async (req, res) => {
 router.post('/', requireAuth, async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
-  const { name, gameType, maxPlayers } = parsed.data;
+  const { name, gameType, format, maxPlayers } = parsed.data;
+
+  let code2;
+  while (true) {
+    code2 = roomCode();
+    const existing = await prisma.gameRoom.findUnique({ where: { code: code2 } });
+    if (!existing) break;
+  }
 
   const tournament = await prisma.tournament.create({
     data: {
       name, gameType, maxPlayers,
+      bracket: JSON.stringify({ format: format || 'single-elimination' }),
       createdById: req.user.id,
       participants: { create: { userId: req.user.id } },
     },
@@ -102,28 +112,37 @@ router.post('/:id/start', requireAuth, async (req, res) => {
   if (t.participants.length < 2) return res.status(400).json({ error: 'Need at least 2 participants' });
 
   const playerIds = t.participants.map(p => p.userId);
-  const bracket = tEngine.createBracket(playerIds, t.gameType);
+  const existingBracket = JSON.parse(t.bracket || '{}');
+  const format = existingBracket.format || 'single-elimination';
 
-  // Create a GameRoom for each pending first-round match
-  const maxPerGame = t.gameType === 'chess' ? 2 : 4;
-  for (const match of tEngine.pendingMatches(bracket)) {
+  let bracket;
+  let firstMatches = [];
+
+  if (format === 'round-robin') {
+    bracket = createRoundRobin(playerIds, t.gameType);
+    firstMatches = pendingRRMatches(bracket);
+  } else {
+    bracket = tEngine.createBracket(playerIds, t.gameType);
+    firstMatches = tEngine.pendingMatches(bracket);
+  }
+
+  // Create rooms for first batch of matches
+  for (const match of firstMatches) {
     let code;
     while (true) {
       code = roomCode();
       const existing = await prisma.gameRoom.findUnique({ where: { code } });
       if (!existing) break;
     }
-    const room = await prisma.gameRoom.create({
+    await prisma.gameRoom.create({
       data: {
-        code, gameType: t.gameType,
-        isPrivate: true,
-        maxPlayers: 2,
+        code, gameType: t.gameType, isPrivate: true, maxPlayers: 2,
         createdById: match.player1,
         members: { create: [{ userId: match.player1 }, { userId: match.player2 }] },
       },
     });
-    match.roomCode = room.code;
-    match.status = 'active';
+    match.roomCode = code;
+    match.status   = 'active';
   }
 
   const updated = await prisma.tournament.update({
@@ -156,27 +175,28 @@ router.post('/:id/result', requireAuth, async (req, res) => {
   if (t.createdById !== req.user.id) return res.status(403).json({ error: 'Host only' });
 
   const bracket = JSON.parse(t.bracket);
-  tEngine.recordResult(bracket, matchId, winnerId);
+  const isRR    = bracket.type === 'round-robin';
+  const isDraw  = req.body.isDraw || false;
 
-  // Create rooms for next-round pending matches
-  for (const match of tEngine.pendingMatches(bracket)) {
-    if (match.roomCode) continue; // already has a room
-    let code;
-    while (true) {
-      code = roomCode();
-      const existing = await prisma.gameRoom.findUnique({ where: { code } });
-      if (!existing) break;
+  if (isRR) {
+    recordRRResult(bracket, matchId, isDraw ? null : winnerId, isDraw);
+    for (const match of pendingRRMatches(bracket)) {
+      if (match.roomCode) continue;
+      let code;
+      while (true) { code = roomCode(); const e = await prisma.gameRoom.findUnique({ where: { code } }); if (!e) break; }
+      await prisma.gameRoom.create({ data: { code, gameType: t.gameType, isPrivate: true, maxPlayers: 2, createdById: match.player1, members: { create: [{ userId: match.player1 }, { userId: match.player2 }] } } });
+      match.roomCode = code; match.status = 'active';
     }
-    await prisma.gameRoom.create({
-      data: {
-        code, gameType: t.gameType,
-        isPrivate: true, maxPlayers: 2,
-        createdById: match.player1,
-        members: { create: [{ userId: match.player1 }, { userId: match.player2 }] },
-      },
-    });
-    match.roomCode = code;
-    match.status = 'active';
+  } else {
+    tEngine.recordResult(bracket, matchId, winnerId);
+    // Create rooms for next-round pending matches
+    for (const match of tEngine.pendingMatches(bracket)) {
+      if (match.roomCode) continue;
+      let code;
+      while (true) { code = roomCode(); const e = await prisma.gameRoom.findUnique({ where: { code } }); if (!e) break; }
+      await prisma.gameRoom.create({ data: { code, gameType: t.gameType, isPrivate: true, maxPlayers: 2, createdById: match.player1, members: { create: [{ userId: match.player1 }, { userId: match.player2 }] } } });
+      match.roomCode = code; match.status = 'active';
+    }
   }
 
   const status = bracket.champion ? 'finished' : 'active';

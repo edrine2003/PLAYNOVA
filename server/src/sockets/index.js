@@ -254,7 +254,38 @@ function initSockets(server, corsOrigin) {
         sender: publicUser(socket.user),
         content: text,
         createdAt: message.createdAt,
+        reactions: {},
       });
+    });
+
+    // Emoji reactions on chat messages
+    socket.on('room:react', async ({ roomCode, messageId, emoji }) => {
+      const ALLOWED = ['👍','😂','🔥','🎉','😮','❤️'];
+      if (!ALLOWED.includes(emoji)) return;
+      const room = await loadRoom(roomCode);
+      if (!room) return;
+      const isMember = room.members.some(m => m.userId === userId);
+      if (!isMember) return;
+
+      // Toggle: if same emoji exists, remove it; otherwise upsert
+      const existing = await prisma.chatReaction.findUnique({
+        where: { messageId_userId: { messageId, userId } },
+      });
+      if (existing?.emoji === emoji) {
+        await prisma.chatReaction.delete({ where: { id: existing.id } });
+      } else {
+        await prisma.chatReaction.upsert({
+          where: { messageId_userId: { messageId, userId } },
+          update: { emoji },
+          create: { messageId, userId, emoji },
+        });
+      }
+
+      // Broadcast updated reaction counts for this message
+      const reactions = await prisma.chatReaction.findMany({ where: { messageId } });
+      const counts = {};
+      for (const r of reactions) counts[r.emoji] = (counts[r.emoji] || 0) + 1;
+      global._io.to(`room:${room.id}`).emit('room:reactions', { messageId, reactions: counts });
     });
 
     socket.on('room:ready', async ({ roomCode }) => {

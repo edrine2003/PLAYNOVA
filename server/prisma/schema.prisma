@@ -42,6 +42,7 @@ model User {
   sentDMs             DirectMessage[] @relation("DMSender")
   receivedDMs         DirectMessage[] @relation("DMReceiver")
   challengeProgress   ChallengeProgress[]
+  chatReactions       ChatReaction[]
 }
 
 model Wallet {
@@ -327,4 +328,16 @@ model ChallengeProgress {
   challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
 
   @@unique([userId, challengeId])
+}
+
+model ChatReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String   // "👍" | "😂" | "🔥" | "🎉" | "😮" | "❤️"
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
 }

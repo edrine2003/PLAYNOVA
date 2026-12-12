@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { getSocket } from '../lib/socket'
 import useAuthStore from '../store/authStore'
+import { sounds } from '../lib/sounds'
 
 export default function ProgressionToast() {
   const [events, setEvents] = useState([])
@@ -18,6 +19,9 @@ export default function ProgressionToast() {
       const id = Date.now()
       setEvents(p => [...p, { ...data, id }])
       setTimeout(() => setEvents(p => p.filter(e => e.id !== id)), 5000)
+      if (data.levelUp) sounds.achievement()
+      else if (data.unlockedAchievements?.length) sounds.achievement()
+      else sounds.notify()
     }
     socket.on('progression:update', handler)
     // Also listen for challenge completions

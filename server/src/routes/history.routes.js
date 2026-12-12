@@ -62,7 +62,7 @@ router.get('/:matchId', requireAuth, async (req, res) => {
   let gameState = null;
   try { gameState = JSON.parse(match.gameState); } catch {}
 
-  res.json({ match: serializeMatch(match, req.user.id), gameState });
+  res.json({ match: serializeMatch(match, req.user.id), gameState, moveLog: gameState?.moveLog || [] });
 });
 
 // Public profile match history (no auth gate on the records, only identity)
