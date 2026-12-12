@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "node src/index.js",
     "start": "node src/index.js",
-    "build": "npx prisma db push",
-    "db:push": "prisma db push",
-    "db:generate": "prisma generate"
+    "build": "node_modules/.bin/prisma db push",
+    "db:push": "node_modules/.bin/prisma db push",
+    "db:generate": "node_modules/.bin/prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
