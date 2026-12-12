@@ -1,28 +1,35 @@
 /**
  * Web Push notification utility.
- * Sends push notifications to all registered subscriptions for a user.
+ * Uses dynamic import for web-push (ESM-compatible with any version).
  */
-const webPush = require('web-push');
-const prisma   = require('../db');
+const prisma = require('../db');
 
-webPush.setVapidDetails(
-  process.env.VAPID_SUBJECT || 'mailto:admin@playzone.ug',
-  process.env.VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
+let webPushPromise = null;
 
-/**
- * Send a push notification to all subscriptions for a user.
- * @param {string} userId
- * @param {{ title: string, body: string, icon?: string, data?: object }} payload
- */
+function getWebPush() {
+  if (!webPushPromise) {
+    webPushPromise = import('web-push').then(m => {
+      const wp = m.default || m;
+      wp.setVapidDetails(
+        process.env.VAPID_SUBJECT || 'mailto:admin@playzone.ug',
+        process.env.VAPID_PUBLIC_KEY,
+        process.env.VAPID_PRIVATE_KEY
+      );
+      return wp;
+    });
+  }
+  return webPushPromise;
+}
+
 async function pushToUser(userId, payload) {
   const subs = await prisma.pushSubscription.findMany({ where: { userId } });
   if (!subs.length) return;
 
+  const webPush = await getWebPush();
+
   const message = JSON.stringify({
     title: payload.title,
-    body:  payload.body,
+    body:  payload.body  || '',
     icon:  payload.icon  || '/favicon.svg',
     badge: '/favicon.svg',
     data:  payload.data  || {},
@@ -37,7 +44,6 @@ async function pushToUser(userId, payload) {
           message
         );
       } catch (err) {
-        // 410 = subscription expired/unsubscribed — clean it up
         if (err.statusCode === 410 || err.statusCode === 404) dead.push(sub.id);
       }
     })
@@ -48,9 +54,6 @@ async function pushToUser(userId, payload) {
   }
 }
 
-/**
- * Convenience helpers for specific event types.
- */
 const notify = {
   friendRequest: (userId, fromUsername) =>
     pushToUser(userId, {
