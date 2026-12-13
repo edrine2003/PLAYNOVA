@@ -14,9 +14,10 @@ function roomCode() {
 }
 
 const createRoomSchema = z.object({
-  gameType: z.enum(['matatu', 'ludo', 'chess']),
-  isPrivate: z.boolean().optional().default(false),
+  gameType:   z.enum(['matatu', 'ludo', 'chess']),
+  isPrivate:  z.boolean().optional().default(false),
   maxPlayers: z.number().int().min(2).max(4).optional(),
+  ruleMode:   z.string().optional().default('classic_uganda'),
 });
 
 // Create a room
@@ -25,7 +26,7 @@ router.post('/', requireAuth, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
-  const { gameType, isPrivate, maxPlayers: rawMax } = parsed.data;
+  const { gameType, isPrivate, maxPlayers: rawMax, ruleMode } = parsed.data;
   const maxPlayers = rawMax ?? (gameType === 'chess' ? 2 : 4);
 
   let code;
@@ -41,6 +42,7 @@ router.post('/', requireAuth, async (req, res) => {
       gameType,
       isPrivate,
       maxPlayers,
+      ruleMode: ruleMode || 'classic_uganda',
       createdById: req.user.id,
       members: { create: { userId: req.user.id } },
     },

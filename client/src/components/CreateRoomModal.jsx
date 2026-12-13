@@ -22,6 +22,7 @@ export default function CreateRoomModal({ onClose, onCreated }) {
   const [isPrivate,    setIsPrivate]    = useState(false)
   const [maxPlayers,   setMaxPlayers]   = useState(4)
   const [timeControl,  setTimeControl]  = useState(null)
+  const [ruleMode,     setRuleMode]     = useState('classic_uganda')
   const [loading,      setLoading]      = useState(false)
 
   const pickGame = g => { setGameType(g.slug); setMaxPlayers(g.max); if (g.slug !== 'chess') setTimeControl(null) }
@@ -31,6 +32,7 @@ export default function CreateRoomModal({ onClose, onCreated }) {
     try {
       const body = { gameType, isPrivate, maxPlayers }
       if (gameType === 'chess' && timeControl) body.timeControl = timeControl
+      if (gameType === 'matatu') body.ruleMode = ruleMode
       const data = await api.post('/rooms', body)
       toast.success(`Room ${data.room.code} created!`)
       onCreated(data.room.code)
@@ -109,6 +111,32 @@ export default function CreateRoomModal({ onClose, onCreated }) {
             )}
           </div>
         </div>
+
+        {/* Matatu rule mode */}
+        {gameType === 'matatu' && (
+          <div style={{ marginBottom: '1.25rem' }}>
+            <span className="input-label" style={{ display: 'block', marginBottom: '0.5rem' }}>Matatu Mode</span>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                onClick={() => setRuleMode('classic_uganda')}
+                className={`btn btn-sm ${ruleMode === 'classic_uganda' ? 'btn-primary' : 'btn-ghost'}`}
+              >
+                🃏 Classic Uganda
+              </button>
+              <button
+                onClick={() => setRuleMode('joker_challenge')}
+                className={`btn btn-sm ${ruleMode === 'joker_challenge' ? 'btn-primary' : 'btn-ghost'}`}
+              >
+                🃏 Joker Challenge
+              </button>
+            </div>
+            <p className="text-xs text-muted" style={{ marginTop:'0.4rem' }}>
+              {ruleMode === 'classic_uganda'
+                ? '7 cards, 2-picks-2, 7♠ cutting, Ace picks suit'
+                : '7 cards + Jokers, Joker forces 5-card penalty'}
+            </p>
+          </div>
+        )}
 
         {/* Chess time control */}
         {gameType === 'chess' && (

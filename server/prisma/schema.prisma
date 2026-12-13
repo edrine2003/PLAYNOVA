@@ -127,6 +127,7 @@ model GameRoom {
   isPrivate   Boolean   @default(false)
   maxPlayers  Int       @default(2)
   createdById String
+  ruleMode    String    @default("classic_uganda")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

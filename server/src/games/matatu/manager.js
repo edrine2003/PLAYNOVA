@@ -27,7 +27,8 @@ async function startGame(roomCode) {
   const playerIds = room.members.map((m) => m.userId);
   if (playerIds.length < 2) return { error: 'Need at least 2 players to start' };
 
-  const state = engine.newGame(playerIds);
+  const ruleMode = room.ruleMode || 'classic_uganda';
+  const state = engine.newGame(playerIds, { ruleMode });
 
   let match;
   if (room.match) {

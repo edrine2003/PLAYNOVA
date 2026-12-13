@@ -670,7 +670,7 @@ export default function MatatuGame() {
             gap: '0.5rem',
           }}
         >
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             {/* Step 1: begin turn (apply any pending penalties) */}
             {isMyTurn && !turnBegun && (
               <button className="btn btn-primary btn-sm" onClick={handleBeginTurn}>
@@ -688,6 +688,23 @@ export default function MatatuGame() {
               <button className="btn btn-ghost btn-sm" onClick={handleDraw}>
                 Draw
               </button>
+            )}
+            {/* Cut — only shown when canCut is true */}
+            {isMyTurn && turnBegun && view?.canCut && (
+              <button
+                className="btn btn-sm"
+                style={{ background: 'linear-gradient(135deg,#F59E0B,#EF4444)', color:'#fff', border:'none' }}
+                onClick={() => socket?.emit('matatu:cut', { roomCode: code })}
+                title="Use 7 of Spades to cut and win if your hand is lowest"
+              >
+                ✂️ Cut!
+              </button>
+            )}
+            {/* Pending penalty indicator */}
+            {view?.pendingDraws > 0 && (
+              <span className="badge badge-red" style={{ alignSelf:'center' }}>
+                Pick {view.pendingDraws} cards!
+              </span>
             )}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>

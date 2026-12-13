@@ -142,7 +142,25 @@ async function register(socket) {
     manager.broadcastState(session);
   });
 
-  // ── matatu:forfeit ─────────────────────────────────────────────────────────
+  // ── matatu:cut ────────────────────────────────────────────────────────────
+  socket.on('matatu:cut', async ({ roomCode }) => {
+    const room = await prisma.gameRoom.findUnique({ where: { code: roomCode } });
+    if (!room) return;
+    const session = manager.sessions.get(room.id);
+    if (!session) return socket.emit('matatu:error', { message: 'No active game' });
+
+    const result = engine.attemptCut(session.state, userId);
+    if (result.error) return rejectWithView(result.error, session);
+
+    await saveState(session);
+
+    if (session.state.winner) {
+      manager.broadcastState(session);
+      await manager.finishGame(session, session.state.winner, 'cut');
+      return;
+    }
+    manager.broadcastState(session);
+  });
   socket.on('matatu:forfeit', async ({ roomCode }) => {
     const room = await prisma.gameRoom.findUnique({ where: { code: roomCode } });
     if (!room) return;
