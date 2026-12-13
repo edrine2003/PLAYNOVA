@@ -26,3 +26,6 @@ server/node_modules/.prisma/
 Thumbs.db
 .vscode/settings.json
 *.log
+
+# Cloudflare Worker — deployed manually, not via git
+cloudflare-worker/
