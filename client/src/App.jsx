@@ -21,6 +21,9 @@ import Tournaments from './pages/Tournaments'
 
 // Game screens (no Navbar/BottomNav — full-screen)
 import MatatuGame from './pages/MatatuGame'
+import MatatuHome from './pages/MatatuHome'
+import MatatuCustomize from './pages/MatatuCustomize'
+import MatatuRules from './pages/MatatuRules'
 import LudoGame from './pages/LudoGame'
 import ChessGame from './pages/ChessGame'
 
@@ -42,7 +45,7 @@ import ProgressionToast from './components/ProgressionToast'
 import Messages from './pages/Messages'
 import Challenges from './pages/Challenges'
 
-const GAME_PATHS = ['/play/matatu/:code', '/play/ludo/:code', '/play/chess/:code']
+const GAME_PATHS = ['/play/matatu/:code', '/play/ludo/:code', '/play/chess/:code', '/matatu', '/matatu/customize', '/matatu/rules']
 
 function isGamePath(pathname) {
   return pathname.startsWith('/play/')
@@ -89,6 +92,11 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/messages"    element={<RequireAuth><Messages /></RequireAuth>} />
         <Route path="/challenges"  element={<RequireAuth><Challenges /></RequireAuth>} />
+
+        {/* Matatu hub pages (full-screen, no shell) */}
+        <Route path="/matatu"           element={<RequireAuth><MatatuHome /></RequireAuth>} />
+        <Route path="/matatu/customize" element={<RequireAuth><MatatuCustomize /></RequireAuth>} />
+        <Route path="/matatu/rules"     element={<MatatuRules />} />
 
         {/* Full-screen game pages (no layout wrapper) */}
         <Route path="/play/matatu/:code" element={<RequireAuth><MatatuGame /></RequireAuth>} />
