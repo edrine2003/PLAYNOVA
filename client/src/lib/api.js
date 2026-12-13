@@ -40,7 +40,10 @@ function getWSBaseURL() {
 
 export const WS_BASE_URL = getWSBaseURL()
 
-const api = axios.create({ baseURL: getBaseURL() })
+const api = axios.create({
+  baseURL: getBaseURL(),
+  timeout: 60000, // 60 second timeout — allows Render free tier to wake up
+})
 
 api.interceptors.request.use((cfg) => {
   const token = localStorage.getItem('pz_token')
