@@ -10,62 +10,58 @@
  */
 
 /**
- * Classic Uganda — 7 cards, traditional rules
- * Based on the most widely reported Ugandan Matatu ruleset.
+ * Classic Uganda — 7 cards, authentic East African Matatu rules
+ * Based on matatuug.com and matatu.alo.ug verified ruleset.
  */
 const CLASSIC_UGANDA = {
   id:          'classic_uganda',
   name:        'Classic Uganda',
-  description: 'Standard 7-card Matatu. Match suit or rank. Special cards apply.',
+  description: 'Standard 7-card Matatu. Match suit or rank. Attack cards apply.',
 
-  // Deck
-  handSize:         7,          // 7 cards per player (spec §4)
+  handSize:         7,
   includeJokers:    false,
 
-  // Special card effects
-  // 2: forces next player to pick 2 cards [VERIFIED — widely consistent]
-  twoCardEffect:    'pick2',    // 'pick2' | 'none'
-  // 2s can be stacked: if next player also has a 2, they play it and penalty passes on
-  twoStackable:     true,       // [UNVERIFIED — house rule variation]
+  // 2: forces next player to pick 2 cards (stackable)
+  twoCardEffect:    'pick2',
+  twoStackable:     true,
 
-  // 8: wild card — player picks the new suit
-  // Extra-turn on 8: [UNVERIFIED — some play it as extra turn, some just suit change]
-  eightEffect:      'suit_pick_only',  // 'suit_pick_only' | 'suit_pick_and_extra_turn'
+  // 3: forces next player to pick 3 cards (stackable with 2s)
+  threeCardEffect:  'pick3',
+  threeStackable:   true,
 
-  // J: [UNVERIFIED — major variation between households]
-  // Some play J = draw 2 + skip (similar to 2 but higher penalty)
-  // Some play J = extra turn for the player who played it
-  jackEffect:       'draw2_skip',  // 'draw2_skip' | 'extra_turn'
+  // 8: skips the next player's turn entirely
+  eightEffect:      'skip',
 
-  // A: next player's suit selection (Ace allows suit change + skips next)
-  aceEffect:        'suit_pick_skip',   // 'suit_pick_skip' | 'suit_pick_only'
+  // J: skips the next player's turn entirely
+  jackEffect:       'skip',
 
-  // K: Kampala — all opponents draw 1 [VERIFIED]
-  kingEffect:       'kampala',
+  // A: lets current player call the next suit
+  // Ace of Spades additionally cancels any pending pick penalty
+  aceEffect:        'suit_pick',
+  aceOfSpadesEffect: 'cancel_penalty',
 
-  // Q: Reverse direction [VERIFIED for multiplayer]
-  // In 2-player Q acts as skip
-  queenEffect:      'reverse',
+  // K: no special effect in standard play
+  kingEffect:       'none',
 
-  // 7: Cutting mechanism
+  // Q: no special effect in standard play
+  queenEffect:      'none',
+
+  // 7: cutting card — ends the round, lowest hand wins
   sevenCutting:     true,
-  // Only the 7 of Spades qualifies as a cutter [UNVERIFIED — varies by region]
-  cutterCard:       { rank: '7', suit: '♠' },
-  // A player can only cut if their hand total points ≤ this threshold
-  cutThreshold:     10,
-  // Card point values for cutting scoring
+  cutterCard:       { rank: '7', suit: null }, // any 7 can cut
+  cutThreshold:     100, // any hand can cut with a 7
+
+  // Card point values for cut scoring
   cardValues: {
     'A': 11, 'K': 10, 'Q': 10, 'J': 10,
     '10': 10, '9': 9, '8': 8, '7': 7,
     '6': 6, '5': 5, '4': 4, '3': 3, '2': 2,
   },
 
-  // Turn timer (seconds). null = untimed.
   turnTimeLimit:    30,
 
   // Starting card restrictions
-  // Avoid starting on special cards
-  invalidStartCards: ['8', 'J', 'A', '2', '7'],
+  invalidStartCards: ['8', 'J', 'A', '2', '3', '7'],
 };
 
 /**
@@ -73,12 +69,11 @@ const CLASSIC_UGANDA = {
  */
 const JOKER_CHALLENGE = {
   ...CLASSIC_UGANDA,
-  id:           'joker_challenge',
-  name:         'Joker Challenge',
-  description:  'Classic Matatu with Jokers. Jokers are wild and force heavy penalties.',
-  includeJokers: true,
-  // Joker: forces next player to pick 5 cards [UNVERIFIED — configurable]
-  jokerPenalty:  5,
+  id:            'joker_challenge',
+  name:          'Joker Challenge',
+  description:   'Classic Matatu with Jokers. Jokers force opponents to pick 5 cards.',
+  includeJokers:  true,
+  jokerPenalty:   5,
   jokerStackable: false,
 };
 

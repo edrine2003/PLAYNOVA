@@ -17,32 +17,24 @@ const { handPoints } = require('./matatuValidation');
 function resolveCut(state, cutterId, rules) {
   const scores = {};
   for (const pid of state.playerIds) {
-    const hand = state.hands[pid] || [];
-    // Cutter: exclude their cutter card from hand value
-    if (pid === cutterId) {
-      const cutter = rules.cutterCard;
-      const otherCards = hand.filter(c => !(c.rank === cutter.rank && c.suit === cutter.suit));
-      scores[pid] = handPoints(otherCards, rules.cardValues);
-    } else {
-      scores[pid] = handPoints(hand, rules.cardValues);
-    }
+    // Count all remaining cards (the 7 was already removed from cutter's hand)
+    scores[pid] = handPoints(state.hands[pid] || [], rules.cardValues);
   }
 
   const cutterScore = scores[cutterId];
   const opponents   = state.playerIds.filter(p => p !== cutterId);
 
-  // Cutter wins if their score < all opponents (or tied — cutter wins ties)
+  // Cutter wins if their score ≤ all opponents (ties go to cutter)
   const cutterWins = opponents.every(pid => scores[pid] >= cutterScore);
 
   if (cutterWins) {
     return {
       winnerId: cutterId,
       scores,
-      reason: `Cut successful! ${cutterId} had ${cutterScore} points vs opponents.`,
+      reason: `${cutterId} cut and wins with ${cutterScore} points!`,
     };
   }
 
-  // Cutter loses — the opponent with lowest score wins
   const winner = opponents.reduce((best, pid) =>
     scores[pid] < scores[best] ? pid : best
   , opponents[0]);
@@ -50,7 +42,7 @@ function resolveCut(state, cutterId, rules) {
   return {
     winnerId: winner,
     scores,
-    reason: `Cut failed! ${cutterId} had ${cutterScore} points but ${winner} had ${scores[winner]}.`,
+    reason: `Cut failed! ${cutterId} had ${cutterScore} pts, ${winner} had ${scores[winner]} pts — ${winner} wins.`,
     cutFailed: true,
   };
 }

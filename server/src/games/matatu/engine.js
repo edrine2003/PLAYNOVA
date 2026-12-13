@@ -150,73 +150,48 @@ function applySpecialEffect(state, card, playedBy) {
 
   switch (card.rank) {
     case '2':
-      if (rules.twoCardEffect === 'pick2') {
-        state.pendingDraws += 2;
-        state.pendingSkip  = true;
-        advanceTurn(state, 2);
-        state.log.push(`2 played — next player picks ${state.pendingDraws} cards.`);
-        state.lastEvent = { type: 'draw2', by: playedBy, pending: state.pendingDraws };
-      } else {
-        advanceTurn(state, 1);
-      }
+      // Pick 2 penalty — stackable
+      state.pendingDraws += 2;
+      state.pendingSkip  = true;
+      advanceTurn(state, 2);
+      state.log.push(`2♠ played — next player picks ${state.pendingDraws} card(s).`);
+      state.lastEvent = { type: 'pick2', by: playedBy, pending: state.pendingDraws };
+      break;
+
+    case '3':
+      // Pick 3 penalty — stackable with 2s
+      state.pendingDraws += 3;
+      state.pendingSkip  = true;
+      advanceTurn(state, 2);
+      state.log.push(`3 played — next player picks ${state.pendingDraws} card(s).`);
+      state.lastEvent = { type: 'pick3', by: playedBy, pending: state.pendingDraws };
       break;
 
     case '8':
-      // Suit pick — handled separately (awaitingSuitPick)
-      state.awaitingSuitPick = true;
-      state.lastEvent = { type: 'awaitSuit', by: playedBy };
-      if (rules.eightEffect === 'suit_pick_and_extra_turn') {
-        // Stay on same player — they pick suit then get another turn
-        state.log.push(`8 played — pick a suit for an extra turn.`);
-      } else {
-        state.log.push(`8 played — pick a suit.`);
-      }
+      // Skip next player (no suit pick for 8 in authentic rules)
+      advanceTurn(state, 2);
+      state.log.push(`8 played — next player skipped.`);
+      state.lastEvent = { type: 'skip', by: playedBy };
       break;
 
     case 'J':
-      if (rules.jackEffect === 'draw2_skip') {
-        state.pendingDraws += 2;
-        state.pendingSkip  = true;
-        advanceTurn(state, 2);
-        state.log.push(`J played — next player draws 2 and is skipped.`);
-        state.lastEvent = { type: 'draw2', by: playedBy };
-      } else {
-        // extra_turn — same player goes again
-        state.log.push(`J played — extra turn.`);
-        state.lastEvent = { type: 'extra_turn', by: playedBy };
-        // Don't advance turn
-      }
+      // Skip next player
+      advanceTurn(state, 2);
+      state.log.push(`J played — next player skipped.`);
+      state.lastEvent = { type: 'skip', by: playedBy };
       break;
 
     case 'A':
+      // Ace of Spades: cancels any pending penalty + pick suit
+      if (card.suit === '♠' && rules.aceOfSpadesEffect === 'cancel_penalty') {
+        state.pendingDraws = 0;
+        state.pendingSkip  = false;
+        state.log.push(`A♠ played — penalty cancelled! Pick a suit.`);
+      } else {
+        state.log.push(`A played — pick a suit.`);
+      }
       state.awaitingSuitPick = true;
       state.lastEvent = { type: 'awaitSuit', by: playedBy };
-      if (rules.aceEffect === 'suit_pick_skip') {
-        // After suit is picked, next player is skipped — handled in chooseSuit
-        state._aceSkip = true;
-      }
-      state.log.push(`A played — pick a suit.`);
-      break;
-
-    case 'K':
-      for (const pid of state.playerIds) {
-        if (pid !== playedBy) drawFrom(state, pid, 1);
-      }
-      advanceTurn(state, 1);
-      state.log.push(`K (kampala) — all opponents pick 1.`);
-      state.lastEvent = { type: 'kampala', by: playedBy };
-      break;
-
-    case 'Q':
-      if (n === 2) {
-        advanceTurn(state, 2); // skip in 2-player
-        state.log.push(`Q played — skip (2-player).`);
-      } else {
-        state.direction = -state.direction;
-        advanceTurn(state, 1);
-        state.log.push(`Q played — direction reversed.`);
-      }
-      state.lastEvent = { type: 'reverse', by: playedBy };
       break;
 
     case 'JOKER':
@@ -224,12 +199,13 @@ function applySpecialEffect(state, card, playedBy) {
         state.pendingDraws += (rules.jokerPenalty || 5);
         state.pendingSkip  = true;
         advanceTurn(state, 2);
-        state.log.push(`JOKER played — next player picks ${rules.jokerPenalty} cards!`);
+        state.log.push(`JOKER — next player picks ${rules.jokerPenalty} cards!`);
         state.lastEvent = { type: 'joker', by: playedBy };
       }
       break;
 
     default:
+      // K, Q, and number cards — normal play, advance turn
       advanceTurn(state, 1);
   }
 }
@@ -314,21 +290,12 @@ function chooseSuit(state, playerId, suit) {
   if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
   if (!SUITS.includes(suit))              return { error: 'Invalid suit' };
 
-  state.activeSuit     = suit;
+  state.activeSuit       = suit;
   state.awaitingSuitPick = false;
-  state.log.push(`${playerId} chose ${suit}.`);
+  state.log.push(`${playerId} called ${suit}.`);
 
-  // For Ace with skip effect
-  const skipNext = state._aceSkip;
-  delete state._aceSkip;
-
-  if (state.rules.eightEffect === 'suit_pick_and_extra_turn' && topCard(state)?.rank === '8') {
-    // Player gets another turn — don't advance
-  } else if (skipNext) {
-    advanceTurn(state, 2); // skip next player
-  } else {
-    advanceTurn(state, 1);
-  }
+  // After Ace, advance turn normally
+  advanceTurn(state, 1);
 
   return { state };
 }
@@ -366,6 +333,13 @@ function attemptCut(state, playerId) {
 
   const cutCheck = canCut(state, playerId, state.rules);
   if (!cutCheck.can)  return { error: cutCheck.reason };
+
+  // Remove the 7 from the cutter's hand and play it
+  const hand = state.hands[playerId];
+  const sevenIdx = hand.findIndex(c => c.rank === '7');
+  const sevenCard = hand.splice(sevenIdx, 1)[0];
+  state.matchPile.push(sevenCard);
+  state.log.push(`${playerId} cut the round with ${sevenCard.rank}${sevenCard.suit}!`);
 
   const { resolveCut } = require('./matatuScoring');
   const result = resolveCut(state, playerId, state.rules);
