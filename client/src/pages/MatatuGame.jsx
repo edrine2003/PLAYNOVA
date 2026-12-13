@@ -26,117 +26,39 @@ import { toast } from '../store/uiStore'
 import SpectatorBanner from '../components/SpectatorBanner'
 import InGameChat from '../components/InGameChat'
 import SoundToggle from '../components/SoundToggle'
-import { sounds } from '../lib/sounds'
+import PlayingCard, { CardBack } from '../components/PlayingCard'
 import '../components/CardAnimations.css'
 
-// ─── card appearance helpers ─────────────────────────────────────────────────
-const SUIT_COLOR = { '♠': '#e2e8f0', '♣': '#e2e8f0', '♥': '#f87171', '♦': '#f87171' }
-const SPECIAL_RANKS = new Set(['8', 'J', 'Q', 'K', 'A', '1'])
+import { sounds } from '../lib/sounds'
 
-function CardFace({ card, onClick, selected, playable, small, animClass }) {
-  if (!card) return null
-  const color   = SUIT_COLOR[card.suit] || '#e2e8f0'
-  const isSpecial = SPECIAL_RANKS.has(card.rank)
-  const size    = small ? 44 : 70
-  return (
-    <button
-      onClick={onClick}
-      className={animClass || ''}
-      style={{
-        width: size, height: size * 1.4,
-        borderRadius: 8,
-        border: selected
-          ? '2.5px solid var(--cyan)'
-          : playable
-          ? '1.5px solid rgba(139,92,246,0.6)'
-          : '1.5px solid #2a3a55',
-        background: selected
-          ? 'rgba(34,211,238,0.15)'
-          : playable
-          ? 'rgba(139,92,246,0.1)'
-          : '#111827',
-        display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
-        cursor: onClick && playable ? 'pointer' : 'default',
-        transform: selected ? 'translateY(-12px) scale(1.08)' : playable ? 'translateY(-3px)' : 'none',
-        transition: 'transform 150ms var(--spring), border 150ms ease, box-shadow 150ms ease',
-        flexShrink: 0,
-        boxShadow: selected
-          ? '0 6px 24px rgba(34,211,238,0.5)'
-          : playable && isSpecial
-          ? '0 0 12px rgba(245,158,11,0.4)'
-          : playable
-          ? '0 2px 10px rgba(139,92,246,0.3)'
-          : '0 2px 6px rgba(0,0,0,0.4)',
-        opacity: !onClick || playable ? 1 : 0.5,
-        position: 'relative',
-      }}
-    >
-      {/* Special card corner indicator */}
-      {isSpecial && !small && (
-        <div style={{
-          position: 'absolute', top: 2, right: 3,
-          width: 6, height: 6, borderRadius: '50%',
-          background: 'var(--gold)',
-          boxShadow: '0 0 4px var(--gold)',
-        }} />
-      )}
-      <span style={{ fontSize: small ? '0.75rem' : '1.1rem', fontWeight: 700, color, lineHeight: 1 }}>
-        {card.rank}
-      </span>
-      <span style={{ fontSize: small ? '1rem' : '1.4rem', lineHeight: 1 }}>{card.suit}</span>
-    </button>
-  )
-}
-
-function CardBack({ small }) {
-  const size = small ? 44 : 70
-  return (
-    <div
-      style={{
-        width: size,
-        height: size * 1.4,
-        borderRadius: 8,
-        border: '1.5px solid #2a3a55',
-        background: 'repeating-linear-gradient(45deg,#1a2235 0px,#1a2235 4px,#111827 4px,#111827 8px)',
-        flexShrink: 0,
-      }}
-    />
-  )
-}
+// ─── SUIT / CARD HELPERS ──────────────────────────────────────────────────────
+const SPECIAL_RANKS = new Set(['2','7','8','J','Q','K','A','1'])
+// CardFace → use PlayingCard component (imported above)
+// CardBack  → imported from PlayingCard
 
 function CardStack({ count, small }) {
+  const w = small ? 48 : 72
+  const h = small ? 68 : 100
   return (
-    <div style={{ position: 'relative', width: small ? 44 : 70, height: (small ? 44 : 70) * 1.4 }}>
+    <div style={{ position: 'relative', width: w + 6, height: h }}>
       {[...Array(Math.min(count, 3))].map((_, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            top: i * 3,
-            left: i * 2,
-            width: '100%',
-            height: '100%',
-            borderRadius: 8,
-            border: '1.5px solid #2a3a55',
-            background: 'repeating-linear-gradient(45deg,#1a2235 0px,#1a2235 4px,#111827 4px,#111827 8px)',
-          }}
-        />
+        <div key={i} style={{
+          position: 'absolute', top: i * 2, left: i * 2,
+          width: w, height: h,
+          borderRadius: 8,
+          background: `linear-gradient(135deg, ${i === 0 ? '#8B1A1A' : '#7a1515'} 0%, #C0392B 100%)`,
+          border: '2px solid #FFD700',
+        }} />
       ))}
       {count > 0 && (
-        <span
-          style={{
-            position: 'absolute',
-            bottom: 4,
-            right: 4,
-            background: '#1a2235',
-            color: '#94a3b8',
-            fontSize: '0.6rem',
-            fontWeight: 700,
-            borderRadius: 4,
-            padding: '0 3px',
-          }}
-        >
+        <span style={{
+          position: 'absolute', bottom: 4, right: 2,
+          background: 'rgba(0,0,0,0.7)',
+          color: '#FFD700',
+          fontSize: '0.65rem', fontWeight: 800,
+          borderRadius: 4, padding: '0 3px',
+          zIndex: 10,
+        }}>
           {count}
         </span>
       )}
@@ -228,31 +150,45 @@ function OpponentStrip({ playerId, handCount, isActive, users }) {
   const u = users?.[playerId]
   const isBot = playerId?.startsWith('bot_')
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '0.35rem',
-        padding: '0.5rem 1rem',
-        borderRadius: 12,
-        background: isActive ? 'rgba(245,158,11,.12)' : 'transparent',
-        border: isActive ? '1.5px solid rgba(245,158,11,.4)' : '1.5px solid transparent',
-        minWidth: 80,
-        transition: 'all 250ms',
-      }}
-    >
-      <span
-        className="avatar"
-        style={{ background: isBot ? '#6366f1' : (u?.avatar?.color || '#333'), width: 36, height: 36, fontSize: '1rem' }}
-      >
-        {isBot ? '🤖' : (u?.avatar?.emoji || '👤')}
-      </span>
-      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: isActive ? 'var(--gold)' : 'var(--text-secondary)' }}>
-        {isBot ? (u?.username || 'Computer') : (u?.username || playerId?.slice(0, 6))}
-      </span>
-      {isBot && <span className="badge badge-purple text-xs" style={{ fontSize: '0.6rem' }}>🤖 BOT</span>}
-      <CardStack count={handCount} small />
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '0.35rem',
+      padding: '0.5rem 0.75rem',
+      borderRadius: 12,
+      background: isActive ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.3)',
+      border: isActive ? '2px solid #FFD700' : '1px solid rgba(255,255,255,0.1)',
+      minWidth: 90,
+      transition: 'all 250ms',
+      backdropFilter: 'blur(8px)',
+    }}>
+      {/* Opponent face-down cards */}
+      <div style={{ display: 'flex', gap: 3, marginBottom: 2 }}>
+        {Array.from({ length: Math.min(handCount, 7) }).map((_, i) => (
+          <CardBack key={i} small />
+        ))}
+      </div>
+      {/* Avatar + name */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <span
+          className="avatar avatar-sm"
+          style={{ background: isBot ? '#6366f1' : (u?.avatar?.color || '#333'), width: 28, height: 28, fontSize: '0.8rem' }}
+        >
+          {isBot ? '🤖' : (u?.avatar?.emoji || '👤')}
+        </span>
+        <div>
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: isActive ? '#FFD700' : '#fff' }}>
+            {isBot ? (u?.username || 'Computer') : (u?.username || playerId?.slice(0, 6))}
+          </div>
+          <div style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.6)' }}>
+            {handCount} card{handCount !== 1 ? 's' : ''}
+          </div>
+        </div>
+      </div>
+      {isActive && (
+        <span style={{ fontSize: '0.62rem', color: '#FFD700', fontWeight: 700 }}>● thinking…</span>
+      )}
     </div>
   )
 }
@@ -458,7 +394,7 @@ export default function MatatuGame() {
     <div
       style={{
         minHeight: '100dvh',
-        background: '#080c14',
+        background: 'radial-gradient(ellipse at center, #2d5a1b 0%, #1a3a0f 40%, #0d2008 100%)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
@@ -563,23 +499,35 @@ export default function MatatuGame() {
 
         {/* Draw pile */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
-          <CardStack count={drawPileCount} />
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Draw pile</span>
-          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{drawPileCount} left</span>
+          <div style={{ position: 'relative', cursor: 'pointer' }} onClick={handleDraw}>
+            <CardBack />
+            {drawPileCount > 1 && <CardBack style={{ position: 'absolute', top: -3, left: -3, zIndex: -1 }} />}
+            <span style={{
+              position: 'absolute', bottom: 4, right: 4,
+              background: 'rgba(0,0,0,0.75)', color: '#FFD700',
+              fontSize: '0.65rem', fontWeight: 800,
+              borderRadius: 4, padding: '1px 4px',
+            }}>{drawPileCount}</span>
+          </div>
+          <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>Draw</span>
         </div>
 
         {/* Match pile (top card) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
           <div style={{
             padding: 4, borderRadius: 12,
-            border: '2px solid rgba(34,211,238,0.35)',
-            background: 'rgba(34,211,238,0.06)',
+            border: '2px solid #FFD700',
+            background: 'rgba(0,0,0,0.3)',
+            boxShadow: '0 0 20px rgba(255,215,0,0.3)',
           }}>
-            <CardFace card={topCard} animClass="card-anim-opp" />
+            <PlayingCard card={topCard} animClass="card-anim-opp" />
           </div>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Match pile</span>
+          <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Discard</span>
           {activeSuit && (
-            <span style={{ fontSize: '0.8rem', color: SUIT_COLOR[activeSuit], fontWeight: 700 }}>
+            <span style={{ fontSize: '0.9rem', fontWeight: 800,
+              color: ['♥','♦'].includes(activeSuit) ? '#DC2626' : '#1a1a2e',
+              background: '#fff', borderRadius: 6, padding: '2px 8px',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.3)' }}>
               {activeSuit}
             </span>
           )}
@@ -727,7 +675,7 @@ export default function MatatuGame() {
             const sel = selectedCard?.rank === card.rank && selectedCard?.suit === card.suit
             const wasPlayed = lastPlayedCard?.rank === card.rank && lastPlayedCard?.suit === card.suit
             return (
-              <CardFace
+              <PlayingCard
                 key={`${card.rank}${card.suit}-${i}`}
                 card={card}
                 onClick={() => handleCardClick(card)}
