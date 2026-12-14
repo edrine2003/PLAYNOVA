@@ -16,12 +16,8 @@ const queryClient = new QueryClient({
 registerServiceWorker()
 
 // Wake up the backend on app load (Render free tier spins down after inactivity)
-// This runs silently in the background so it's ready when the user registers/logs in
 setTimeout(() => {
-  const base = (import.meta.env.VITE_API_URL || 'https://playnova-api.onrender.com')
-    .replace(/\/api\/?$/, '')
-    .replace(/^(?!https?:\/\/)/, 'https://')
-  fetch(`${base}/api/health`).catch(() => {})
+  fetch('https://playnova-api.onrender.com/api/health').catch(() => {})
 }, 500)
 
 ReactDOM.createRoot(document.getElementById('root')).render(
