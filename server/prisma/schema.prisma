@@ -237,8 +237,8 @@ model UserAchievement {
   achievementId String
   earnedAt      DateTime @default(now())
 
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  stats         PlayerStats @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade, map: "UserAchievement_user_fkey")
+  stats         PlayerStats @relation(fields: [userId], references: [userId], onDelete: Cascade, map: "UserAchievement_stats_fkey")
   achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
 
   @@unique([userId, achievementId])
