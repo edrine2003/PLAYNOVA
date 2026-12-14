@@ -3,12 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
-  // To switch to PostgreSQL for production:
-  // 1. Change provider to "postgresql"
-  // 2. Set DATABASE_URL to your PostgreSQL connection string
-  // 3. Run: npx prisma migrate dev --name init
 }
 
 model User {
