@@ -156,28 +156,34 @@ test('Cannot cut without a 7', () => {
   assert(engine.attemptCut(st,'p1').error)
 })
 test('Can cut with 7 of Hearts', () => {
+  // p1 has 7♥ + 2♥ + 3♦ = after cut: 2(20) + 3(30) = 50
+  // p2 has K♥ + A♣ = 13 + 15 = 28  → p2 wins (cutter loses because 50 > 28)
   const st = mkState('5','♠',
     [{rank:'7',suit:'♥'},{rank:'2',suit:'♥'},{rank:'3',suit:'♦'}],
     [{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}]
   )
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p1')
+  assert(!r.error,r.error); assert(r.state.winner==='p2','cutter had higher hand, should lose')
 })
-test('Can cut with 7 of Spades', () => {
+test('Can cut with 7 of Spades and win (lower hand)', () => {
+  // p1 has 7♠ + 2♥ = after cut: 2(20) = 20
+  // p2 has K♥ + A♣ = 13+15 = 28  → p1 wins (strictly lower)
   const st = mkState('5','♠',
     [{rank:'7',suit:'♠'},{rank:'2',suit:'♥'}],
     [{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}]
   )
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p1')
+  assert(!r.error,r.error); assert(r.state.winner==='p1','p1 had lower hand, should win')
 })
 test('Cut fails: opponent has lower hand', () => {
+  // p1 has 7♦ + K♥ + A♣ = after cut: 13+15 = 28
+  // p2 has 4♣ + 5♥ = 4+5 = 9  → p2 wins
   const st = mkState('5','♠',
-    [{rank:'7',suit:'♦'},{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}], // 21 pts after 7 removed = 21
-    [{rank:'2',suit:'♣'},{rank:'3',suit:'♥'}] // 5 pts
+    [{rank:'7',suit:'♦'},{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}],
+    [{rank:'4',suit:'♣'},{rank:'5',suit:'♥'}]
   )
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p2')
+  assert(!r.error,r.error); assert(r.state.winner==='p2','p2 had lower hand')
 })
 
 console.log('\n-- ILLEGAL MOVES --')

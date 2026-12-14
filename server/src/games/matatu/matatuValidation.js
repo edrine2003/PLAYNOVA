@@ -45,12 +45,16 @@ function canCut(state, playerId, rules) {
 
 /**
  * Calculate hand points for a player (used in cutting/scoring).
+ * Joker = 50 always.
+ * A♠ = 60 in joker_challenge mode, 15 otherwise.
  */
-function handPoints(hand, cardValues) {
+function handPoints(hand, cardValues, ruleMode) {
   return hand.reduce((sum, c) => {
-    if (c.isJoker) return sum + 15; // Jokers are highest penalty
-    return sum + (cardValues[c.rank] || 0);
-  }, 0);
+    if (c.isJoker) return sum + 50
+    // A♠ special value in Joker mode
+    if (c.rank === 'A' && c.suit === '\u2660' && ruleMode === 'joker_challenge') return sum + 60
+    return sum + (cardValues[c.rank] || 0)
+  }, 0)
 }
 
 /**

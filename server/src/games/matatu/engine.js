@@ -285,19 +285,19 @@ function playCard(state, playerId, card, suitChoice) {
  * Choose a suit after playing an 8 or Ace.
  */
 function chooseSuit(state, playerId, suit) {
-  const SUITS = ['♠', '♥', '♦', '♣'];
-  if (!state.awaitingSuitPick)            return { error: 'No suit pick pending' };
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
-  if (!SUITS.includes(suit))              return { error: 'Invalid suit' };
+  const SUITS = ['\u2660', '\u2665', '\u2666', '\u2663']
+  if (!state.awaitingSuitPick)            return { error: 'No suit pick pending' }
+  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' }
+  if (!SUITS.includes(suit))              return { error: 'Invalid suit' }
 
-  state.activeSuit       = suit;
-  state.awaitingSuitPick = false;
-  state.log.push(`${playerId} called ${suit}.`);
+  state.activeSuit       = suit
+  state.awaitingSuitPick = false
+  state.log.push(`${playerId} called ${suit}.`)
 
   // After Ace, advance turn normally
-  advanceTurn(state, 1);
+  advanceTurn(state, 1)
 
-  return { state };
+  return { state }
 }
 
 /**
