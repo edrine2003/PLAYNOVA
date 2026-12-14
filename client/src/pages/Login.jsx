@@ -7,6 +7,7 @@ export default function Login() {
   const [form, setForm] = useState({ login: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [slowNetwork, setSlowNetwork] = useState(false)
   const login    = useAuthStore(s => s.login)
   const navigate = useNavigate()
   const location = useLocation()
@@ -18,13 +19,19 @@ export default function Login() {
     e.preventDefault()
     if (!form.login || !form.password) return setError('Phone/username and password required')
     setLoading(true)
+    setSlowNetwork(false)
+    const slowTimer = setTimeout(() => setSlowNetwork(true), 5000)
     try {
       await login(form)
       toast.success('Welcome back!')
       navigate(from, { replace: true })
     } catch (err) {
-      setError(err.message)
+      const msg = err.message?.toLowerCase()
+      const isNetwork = msg?.includes('network') || msg?.includes('timeout') || msg?.includes('econnrefused')
+      setError(isNetwork ? '⏳ Server is starting up. Wait 10 seconds and try again.' : err.message)
     } finally {
+      clearTimeout(slowTimer)
+      setSlowNetwork(false)
       setLoading(false)
     }
   }
@@ -98,7 +105,11 @@ export default function Login() {
             </div>
 
             <button className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: '0.5rem' }}>
-              {loading ? <><span className="spinner spinner-sm" /> Signing in…</> : '⚡ Sign In'}
+              {loading
+                ? slowNetwork
+                  ? <><span className="spinner spinner-sm" /> Waking up server… please wait</>
+                  : <><span className="spinner spinner-sm" /> Signing in…</>
+                : '⚡ Sign In'}
             </button>
           </form>
 

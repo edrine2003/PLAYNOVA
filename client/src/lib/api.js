@@ -26,7 +26,7 @@ export const WS_BASE_URL = (() => {
 
 const api = axios.create({
   baseURL: getBaseURL(),
-  timeout: 60000,
+  timeout: 90000, // 90s — Render free tier can take 50s+ to wake from sleep
 })
 
 api.interceptors.request.use((cfg) => {

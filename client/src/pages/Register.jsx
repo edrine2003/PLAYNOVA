@@ -23,6 +23,7 @@ export default function Register() {
   const [form, setForm] = useState({ phone: '', email: '', username: '', password: '', avatarIndex: 0 })
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
+  const [slowNetwork, setSlowNetwork] = useState(false)
   const register = useAuthStore(s => s.register)
   const navigate = useNavigate()
 
@@ -47,6 +48,9 @@ export default function Register() {
     const errs = validate()
     if (Object.keys(errs).length) return setErrors(errs)
     setLoading(true)
+    setSlowNetwork(false)
+    // Show "waking up" message if server takes >5s (Render free tier sleep)
+    const slowTimer = setTimeout(() => setSlowNetwork(true), 5000)
     try {
       await register({
         username: form.username,
@@ -57,9 +61,13 @@ export default function Register() {
       toast.success('Welcome to PlayZone Uganda! 🎮')
       navigate('/dashboard')
     } catch (err) {
-      toast.error(err.message)
-      setErrors({ form: err.message })
+      const msg = err.message?.toLowerCase()
+      const isNetwork = msg?.includes('network') || msg?.includes('timeout') || msg?.includes('econnrefused')
+      toast.error(isNetwork ? 'Server is waking up — please try again in 10 seconds' : err.message)
+      setErrors({ form: isNetwork ? '⏳ Server is starting up. Wait 10 seconds and try again.' : err.message })
     } finally {
+      clearTimeout(slowTimer)
+      setSlowNetwork(false)
       setLoading(false)
     }
   }
@@ -223,7 +231,11 @@ export default function Register() {
             </div>
 
             <button className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: '0.5rem' }}>
-              {loading ? <><span className="spinner spinner-sm" /> Creating account…</> : '🚀 Create Account'}
+              {loading
+                ? slowNetwork
+                  ? <><span className="spinner spinner-sm" /> Waking up server… please wait</>
+                  : <><span className="spinner spinner-sm" /> Creating account…</>
+                : '🚀 Create Account'}
             </button>
           </form>
 
