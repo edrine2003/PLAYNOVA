@@ -17,10 +17,10 @@ export { TABLE_THEMES, CARD_BACKS, getPreferences, getCardBackStyle, getTableBg 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function MatatuCustomize() {
   const [prefs, setPrefs] = useState(() => ({
-    cardBack:  'red_gold',
-    tableBg:   'green',
+    cardBack:   'purple_neon',
+    tableBg:    'dark',
     animations: true,
-    sounds:    true,
+    sounds:     true,
     ...getPreferences(),
   }))
 
