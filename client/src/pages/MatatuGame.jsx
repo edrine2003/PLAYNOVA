@@ -68,7 +68,7 @@ function CardStack({ count, small }) {
 }
 
 // â”€â”€â”€ suit picker overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const SUITS = ['â™ ', 'â™¥', 'â™¦', 'â™£']
+const SUITS = ['\u2660', '\u2665', '\u2666', '\u2663']
 const SUIT_COLOR = { '\u2660': '#E2E8F0', '\u2665': '#EF4444', '\u2666': '#EF4444', '\u2663': '#E2E8F0' }
 function SuitPicker({ onPick }) {
   return (
@@ -540,7 +540,7 @@ export default function MatatuGame() {
 
         {/* â”€â”€ Suit selector (left) â”€â”€ */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          {['â™ ','â™¥','â™¦','â™£'].map(s => (
+          {['\u2660','\u2665','\u2666','\u2663'].map(s => (
             <button
               key={s}
               onClick={view?.awaitingSuitPick && isMyTurn ? () => handleSuitPick(s) : undefined}
@@ -548,19 +548,19 @@ export default function MatatuGame() {
                 width: 36, height: 36,
                 borderRadius: 8,
                 background: activeSuit === s
-                  ? ((['â™¥','â™¦'].includes(s)) ? 'rgba(220,38,38,0.3)' : 'rgba(26,26,46,0.6)')
+                  ? ((['\u2665','\u2666'].includes(s)) ? 'rgba(220,38,38,0.3)' : 'rgba(26,26,46,0.6)')
                   : 'rgba(0,0,0,0.3)',
                 border: activeSuit === s
-                  ? `2px solid ${['â™¥','â™¦'].includes(s) ? '#EF4444' : '#94A3B8'}`
+                  ? `2px solid ${['\u2665','\u2666'].includes(s) ? '#EF4444' : '#94A3B8'}`
                   : '1px solid rgba(255,255,255,0.15)',
                 cursor: view?.awaitingSuitPick && isMyTurn ? 'pointer' : 'default',
                 fontSize: '1.1rem',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: ['â™¥','â™¦'].includes(s) ? '#EF4444' : '#E2E8F0',
+                color: ['\u2665','\u2666'].includes(s) ? '#EF4444' : '#E2E8F0',
                 fontWeight: 700,
                 transform: view?.awaitingSuitPick && isMyTurn ? 'scale(1.1)' : 'scale(1)',
                 boxShadow: view?.awaitingSuitPick && isMyTurn
-                  ? `0 0 12px ${['â™¥','â™¦'].includes(s) ? 'rgba(239,68,68,0.5)' : 'rgba(148,163,184,0.5)'}`
+                  ? `0 0 12px ${['\u2665','\u2666'].includes(s) ? 'rgba(239,68,68,0.5)' : 'rgba(148,163,184,0.5)'}`
                   : activeSuit === s ? '0 0 8px rgba(255,215,0,0.4)' : 'none',
                 transition: 'all 150ms',
               }}
