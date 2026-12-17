@@ -60,11 +60,18 @@ function UsersTab() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const debouncedQ = q
+  const qc = useQueryClient()
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'users', debouncedQ, page],
     queryFn: () => api.get(`/admin/users?q=${encodeURIComponent(debouncedQ)}&page=${page}`),
     keepPreviousData: true,
+  })
+
+  const resetRating = useMutation({
+    mutationFn: (userId) => api.post(`/admin/users/${userId}/reset-rating`),
+    onSuccess: () => { qc.invalidateQueries(['admin', 'users']); toast.success('Rating reset to 1000') },
+    onError: (e) => toast.error(e.message),
   })
 
   const users = data?.users || []
@@ -75,7 +82,7 @@ function UsersTab() {
         <input
           className="input"
           style={{ maxWidth: 280 }}
-          placeholder="Search username or email…"
+          placeholder="Search username or email..."
           value={q}
           onChange={e => { setQ(e.target.value); setPage(1) }}
         />
@@ -87,24 +94,31 @@ function UsersTab() {
       ) : (
         <div className="flex-col gap-xs">
           {users.map(u => (
-            <div key={u.id} className="card flex-between" style={{ padding: '0.75rem 1rem' }}>
+            <div key={u.id} className="card flex-between" style={{ padding: '0.75rem 1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div className="flex-center gap-sm">
                 <span className="avatar avatar-sm" style={{ background: u.avatar?.color }}>
                   {u.avatar?.emoji}
                 </span>
                 <div>
                   <div className="font-semibold text-sm">{u.username}</div>
-                  <div className="text-xs text-muted">{u.email}</div>
+                  <div className="text-xs text-muted">{u.email || u.phone || 'No contact'}</div>
+                  <div className="text-xs text-muted">
+                    Joined {new Date(u.createdAt).toLocaleDateString('en-UG', { dateStyle: 'short' })}
+                  </div>
                 </div>
               </div>
-              <div className="flex-center gap-sm">
+              <div className="flex-center gap-sm" style={{ flexWrap: 'wrap' }}>
                 <div style={{ textAlign: 'right' }}>
                   <div className="text-xs"><span className="text-gold font-semibold">{u.rating}</span> ELO</div>
                   <div className="text-xs text-muted">{u.totalMatches} matches</div>
                 </div>
-                <div className="text-xs text-muted">
-                  {new Date(u.createdAt).toLocaleDateString('en-UG', { dateStyle: 'short' })}
-                </div>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => { if (window.confirm(`Reset ${u.username}'s rating to 1000?`)) resetRating.mutate(u.id) }}
+                  title="Reset rating to 1000"
+                >
+                  Reset ELO
+                </button>
               </div>
             </div>
           ))}
@@ -113,9 +127,9 @@ function UsersTab() {
 
       {(data?.pages || 1) > 1 && (
         <div className="flex-center gap-sm" style={{ marginTop: '1rem' }}>
-          <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>← Prev</button>
+          <button className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Prev</button>
           <span className="text-sm text-secondary">Page {page} of {data.pages}</span>
-          <button className="btn btn-ghost btn-sm" disabled={page >= data.pages} onClick={() => setPage(p => p + 1)}>Next →</button>
+          <button className="btn btn-ghost btn-sm" disabled={page >= data.pages} onClick={() => setPage(p => p + 1)}>Next</button>
         </div>
       )}
     </div>

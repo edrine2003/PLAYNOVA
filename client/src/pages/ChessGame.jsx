@@ -309,18 +309,26 @@ export default function ChessGame() {
 
   if (!view && !gameResult) {
     return (
-      <div className="page flex-center flex-col gap-lg" style={{ minHeight: 'calc(100dvh - 60px)' }}>
+      <div style={{
+        minHeight: '100dvh',
+        background: 'radial-gradient(ellipse at center, #1a1535 0%, #0d0b20 50%, #050408 100%)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem' }}>♟️</div>
-          <h2>Chess</h2>
-          <p className="text-secondary">Waiting for the host to start…</p>
+          <div style={{ fontSize: '3.5rem', marginBottom: '0.5rem' }}>♟️</div>
+          <h2 style={{ fontFamily: 'Orbitron, sans-serif', color: '#A78BFA', marginBottom: '0.5rem' }}>
+            CHESS
+          </h2>
+          <p style={{ color: 'rgba(255,255,255,0.5)' }}>Waiting for the host to start...</p>
           {room?.isHost && (
             <button className="btn btn-primary btn-lg" style={{ marginTop: '1.5rem' }} onClick={handleStart}>
-              ▶ Start Game
+              Start Game
             </button>
           )}
           <div style={{ marginTop: '1rem' }}>
-            <Link to={`/room/${code}`} className="btn btn-ghost btn-sm">← Back to Room</Link>
+            <Link to={`/room/${code}`} className="btn btn-ghost btn-sm">
+              {'\u2190'} Back to Room
+            </Link>
           </div>
         </div>
       </div>
@@ -332,7 +340,11 @@ export default function ChessGame() {
   const isSpectator = view && view.yourColor === null
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#080c14', display: 'flex', flexDirection: 'column' }}>
+    <div style={{
+      minHeight: '100dvh',
+      background: 'radial-gradient(ellipse at center, #1a1535 0%, #0d0b20 60%, #050408 100%)',
+      display: 'flex', flexDirection: 'column',
+    }}>
       {gameResult && <GameOver result={gameResult} myId={me?.id} navigate={navigate} roomCode={code} />}
       {pendingPromotion && <PromotionPicker color={myColor} onPick={handlePromotion} />}
 

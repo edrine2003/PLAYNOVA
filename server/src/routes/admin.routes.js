@@ -266,4 +266,18 @@ router.get('/activity', async (req, res) => {
   res.json({ events });
 });
 
+// ── Reset a player's ELO rating ───────────────────────────────────────────────
+router.post('/users/:userId/reset-rating', async (req, res) => {
+  try {
+    await prisma.playerStats.upsert({
+      where:  { userId: req.params.userId },
+      update: { rating: 1000 },
+      create: { userId: req.params.userId, rating: 1000 },
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;
