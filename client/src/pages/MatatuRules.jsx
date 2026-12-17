@@ -1,148 +1,189 @@
 /**
- * MatatuRules.jsx — How to play Matatu (authentic Ugandan rules).
+ * MatatuRules.jsx — How to play (matatu.pro rules)
  */
 import { Link } from 'react-router-dom'
 
-const CARDS = [
-  { rank: '2', color: '#EF4444', effect: 'Pick 2', desc: 'Next player draws 2 cards. Stack 2s to pass the penalty on.' },
-  { rank: '3', color: '#F97316', effect: 'Pick 3', desc: 'Next player draws 3 cards. Stacks with 2s (total adds up).' },
-  { rank: '7', color: '#10B981', effect: 'Cut!',   desc: 'Play a 7 to cut the round. Everyone counts their hand — lowest total wins.' },
-  { rank: '8', color: '#3B82F6', effect: 'Skip',   desc: 'Next player\'s turn is skipped completely.' },
-  { rank: 'J', color: '#8B5CF6', effect: 'Skip',   desc: 'Next player\'s turn is skipped completely.' },
-  { rank: 'A', color: '#F59E0B', effect: 'Call suit', desc: 'Pick the next suit. Ace of Spades also cancels any pending pick penalty.' },
-  { rank: '🃏', color: '#EC4899', effect: 'Pick 5', desc: 'Joker mode only. Next player draws 5 cards. Cannot be blocked.' },
+const SPECIAL_CARDS = [
+  {
+    rank: '2', color: '#EF4444',
+    effect: 'Pick Two',
+    desc: 'The next player must draw 2 cards — unless they counter with another 2, which passes the penalty on.',
+  },
+  {
+    rank: '8', color: '#3B82F6',
+    effect: 'Jump / Skip',
+    desc: 'Skip the opponent\'s turn. You play again immediately.',
+  },
+  {
+    rank: 'J', color: '#8B5CF6',
+    effect: 'Jump / Skip',
+    desc: 'Same as 8 — skip the opponent\'s turn. You play again.',
+  },
+  {
+    rank: 'A', color: '#F59E0B',
+    effect: 'Change Suit',
+    desc: 'Play on any card. After playing, choose the new suit for everyone to follow.',
+  },
+  {
+    rank: '7', color: '#10B981',
+    effect: 'Chopper',
+    desc: 'Ends the round immediately. Everyone counts the total value of their remaining cards. Lowest total wins.',
+  },
+]
+
+const CARD_VALUES = [
+  { rank: 'Ace',      value: 15 },
+  { rank: 'King',     value: 13 },
+  { rank: 'Queen',    value: 12 },
+  { rank: 'Jack',     value: 11 },
+  { rank: '2 – 10',   value: 'Face value' },
 ]
 
 export default function MatatuRules() {
   return (
     <div style={{ minHeight: '100dvh', background: '#080B18', paddingBottom: 80 }}>
+      {/* Header */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '1rem 1.25rem',
         borderBottom: '1px solid rgba(255,255,255,0.07)',
       }}>
-        <Link to="/matatu" style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>← Back</Link>
-        <span style={{ fontFamily: 'Orbitron, sans-serif', fontWeight: 700, fontSize: '0.9rem', color: 'var(--gold)' }}>
+        <Link to="/matatu" style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem' }}>
+          {'\u2190'} Back
+        </Link>
+        <span style={{
+          fontFamily: 'Orbitron, sans-serif', fontWeight: 700,
+          fontSize: '0.9rem', color: '#A78BFA',
+        }}>
           HOW TO PLAY
         </span>
         <div />
       </div>
 
-      <div className="container" style={{ paddingTop: '1.5rem', maxWidth: 640 }}>
+      <div className="container" style={{ paddingTop: '1.5rem', maxWidth: 600 }}>
 
-        {/* Basics */}
-        <div style={{ marginBottom: '2rem' }}>
-          <h2 style={{ marginBottom: '0.5rem' }}>The Goal</h2>
-          <p>Be the first player to empty your hand — or cut the round with a 7 when you hold the lowest total points.</p>
-        </div>
-
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--cyan)' }}>The Deal</h3>
-          <div className="card" style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-            <span style={{ fontSize: '1.6rem' }}>🃏</span>
-            <div>
-              <p>Each player receives <strong style={{ color: '#fff' }}>7 cards</strong>. One card is flipped face-up to start the discard pile. The rest become the draw pile.</p>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--cyan)' }}>Taking Your Turn</h3>
-          <div className="flex-col gap-sm">
+        {/* The Basics */}
+        <section style={{ marginBottom: '2rem' }}>
+          <h3 style={{ color: '#A78BFA', fontFamily: 'Orbitron, sans-serif', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            THE BASICS
+          </h3>
+          <div style={{
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: 12, padding: '1rem',
+          }}>
             {[
-              { n:1, text: 'Play a card that matches the top card by SUIT or by RANK.' },
-              { n:2, text: 'If you have no matching card, tap the draw pile to pick a card.' },
-              { n:3, text: 'If the drawn card is playable, you may play it immediately.' },
+              { n: 1, text: 'Each player is dealt 7 cards. The remaining cards form the draw pile. One card is turned face-up to start the discard pile.' },
+              { n: 2, text: 'On your turn, play a card that matches the top of the discard pile by suit or rank.' },
+              { n: 3, text: "If you can't play, draw one card from the pile. If the drawn card is playable you may play it; otherwise your turn ends." },
+              { n: 4, text: 'First player to empty their hand wins outright.' },
             ].map(s => (
-              <div key={s.n} className="card" style={{ display: 'flex', gap: '0.75rem' }}>
-                <span style={{
-                  width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
-                  background: 'linear-gradient(135deg,#F59E0B,#EF4444)',
+              <div key={s.n} style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.65rem' }}>
+                <div style={{
+                  width: 24, height: 24, borderRadius: '50%', flexShrink: 0,
+                  background: 'rgba(167,139,250,0.2)',
+                  border: '1px solid rgba(167,139,250,0.4)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 800, fontSize: '0.85rem', color: '#fff',
-                }}>{s.n}</span>
-                <p style={{ color: 'var(--text-primary)', fontSize: '0.9rem' }}>{s.text}</p>
+                  fontSize: '0.72rem', fontWeight: 800, color: '#A78BFA',
+                }}>
+                  {s.n}
+                </div>
+                <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1.5, margin: 0 }}>
+                  {s.text}
+                </p>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
         {/* Special cards */}
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--cyan)' }}>Attack Cards</h3>
-          <div className="flex-col gap-xs">
-            {CARDS.map(c => (
+        <section style={{ marginBottom: '2rem' }}>
+          <h3 style={{ color: '#A78BFA', fontFamily: 'Orbitron, sans-serif', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            SPECIAL CARDS
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {SPECIAL_CARDS.map(c => (
               <div key={c.rank} style={{
-                display: 'flex', alignItems: 'center', gap: '0.75rem',
-                padding: '0.75rem 1rem',
-                background: `${c.color}12`,
+                display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
+                background: 'rgba(255,255,255,0.03)',
                 border: `1px solid ${c.color}33`,
-                borderRadius: 10,
+                borderRadius: 12, padding: '0.75rem 1rem',
               }}>
-                {/* Mini card */}
                 <div style={{
-                  width: 36, height: 50, flexShrink: 0,
-                  borderRadius: 6,
+                  width: 40, height: 56, borderRadius: 7, flexShrink: 0,
                   background: '#fff',
-                  display: 'flex', flexDirection: 'column',
-                  alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1.1rem', fontWeight: 900,
+                  color: ['2','7'].includes(c.rank) ? '#1a1a1a' : c.color === '#EF4444' ? '#EF4444' : '#1a1a1a',
+                  border: `2px solid ${c.color}`,
+                  boxShadow: `0 0 10px ${c.color}44`,
                 }}>
-                  <span style={{ fontSize: c.rank === '🃏' ? '1rem' : '0.9rem', fontWeight: 900, color: c.color, lineHeight: 1 }}>
-                    {c.rank}
-                  </span>
-                  {c.rank !== '🃏' && <span style={{ fontSize: '0.7rem', color: c.color }}>♠</span>}
+                  {c.rank}
                 </div>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: c.color, marginBottom: '0.15rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: c.color, marginBottom: '0.2rem' }}>
                     {c.effect}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{c.desc}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
+                    {c.desc}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Cutting */}
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--cyan)' }}>The Cut (7)</h3>
-          <div className="card" style={{ borderLeft: '3px solid #10B981' }}>
-            <p style={{ marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-              When you hold <strong style={{ color: '#10B981' }}>any 7</strong>, you can cut the round at any time on your turn.
-            </p>
-            <p style={{ marginBottom: '0.5rem' }}>
-              1. Slam the 7 down on the discard pile.<br />
-              2. All players count the total value of their remaining cards.<br />
-              3. The player with the <strong style={{ color: '#fff' }}>lowest total wins</strong>.<br />
-              4. If you cut but someone else has fewer points — you lose!
-            </p>
+        {/* Two ways to win */}
+        <section style={{ marginBottom: '2rem' }}>
+          <h3 style={{ color: '#A78BFA', fontFamily: 'Orbitron, sans-serif', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            TWO WAYS TO WIN
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div style={{
-              background: 'rgba(16,185,129,0.1)',
-              borderRadius: 8, padding: '0.6rem 0.8rem',
-              fontSize: '0.78rem', color: '#6EE7B7',
+              background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)',
+              borderRadius: 12, padding: '0.85rem',
             }}>
-              💡 Card values: A=11, K/Q/J/10=10, number cards = face value
+              <div style={{ fontSize: '1.4rem', marginBottom: '0.3rem' }}>✅</div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#10B981', marginBottom: '0.2rem' }}>Empty Your Hand</div>
+              <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>Play all your cards before your opponent.</div>
+            </div>
+            <div style={{
+              background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)',
+              borderRadius: 12, padding: '0.85rem',
+            }}>
+              <div style={{ fontSize: '1.4rem', marginBottom: '0.3rem' }}>{'\u2702\uFE0F'}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#F59E0B', marginBottom: '0.2rem' }}>Play the Chopper</div>
+              <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>Play a 7 to end the round. Lowest hand total wins.</div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Stacking */}
-        <div style={{ marginBottom: '2rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--cyan)' }}>Stacking Penalties</h3>
-          <div className="card">
-            <p>When a 2 or 3 is played, the next player can stack another 2 or 3 to pass the growing penalty on. The penalty keeps adding until someone cannot block it and must draw all accumulated cards.</p>
-            <div style={{ marginTop: '0.75rem', background: 'rgba(239,68,68,0.1)', borderRadius: 8, padding: '0.6rem 0.8rem', fontSize: '0.78rem', color: '#FCA5A5' }}>
-              ⚠️ Ace of Spades (A♠) cancels the entire pending penalty — play it to escape!
-            </div>
+        {/* Card values */}
+        <section>
+          <h3 style={{ color: '#A78BFA', fontFamily: 'Orbitron, sans-serif', fontSize: '0.82rem', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
+            CARD VALUES (for Chopper scoring)
+          </h3>
+          <div style={{
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            borderRadius: 12, overflow: 'hidden',
+          }}>
+            {CARD_VALUES.map((v, i) => (
+              <div key={v.rank} style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                padding: '0.6rem 1rem',
+                borderBottom: i < CARD_VALUES.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+              }}>
+                <span style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)' }}>{v.rank}</span>
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#A78BFA' }}>{v.value}</span>
+              </div>
+            ))}
           </div>
-        </div>
+          <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', marginTop: '0.6rem', textAlign: 'center' }}>
+            Lower total = better. Hold low cards before playing the Chopper.
+          </p>
+        </section>
 
-        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-          <Link to="/matatu" className="btn btn-primary btn-lg" style={{ background: 'linear-gradient(135deg,#F59E0B,#EF4444)', border: 'none' }}>
-            🃏 Start Playing
-          </Link>
-        </div>
       </div>
     </div>
   )

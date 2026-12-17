@@ -1,6 +1,5 @@
 /**
- * Matatu Rules Test Suite — Authentic East African Rules
- * Based on matatuug.com / matatu.alo.ug verified ruleset
+ * Matatu Rules Test Suite — matatu.pro rules
  * Run: node tests/matatu-rules-test.mjs
  */
 import { createRequire } from 'module'
@@ -21,177 +20,179 @@ function test(name, fn) {
   try { fn(); console.log('  OK ' + name); pass++ }
   catch(e) { console.error('  FAIL ' + name + ': ' + e.message); fail++ }
 }
-function assert(cond, msg) { if (!cond) throw new Error(msg || 'failed') }
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed') }
+
+// Suit constants
+const SP_SUIT = '\u2660', HT = '\u2665', DM = '\u2666', CL = '\u2663'
 
 function mkState(topRank, topSuit, p1Hand, p2Hand) {
   const st = engine.newGame(['p1','p2'])
   st.activeSuit = topSuit
   st.activeRank = topRank
-  st.matchPile = [{ rank: topRank, suit: topSuit }]
+  st.matchPile  = [{ rank: topRank, suit: topSuit }]
   if (p1Hand) st.hands.p1 = p1Hand
   if (p2Hand) st.hands.p2 = p2Hand
   st.turnIndex = 0
   return st
 }
 
-console.log('\n=== MATATU RULES TEST (Authentic East Africa) ===\n')
+console.log('\n=== MATATU RULES TEST (matatu.pro) ===\n')
 
 console.log('-- DECK --')
-test('Standard deck = 52 cards', () => assert(deckMod.buildDeck(false).length === 52))
-test('Joker deck = 54 cards',    () => assert(deckMod.buildDeck(true).length === 54))
-test('All 4 suits present', () => assert(new Set(deckMod.buildDeck().map(c=>c.suit)).size === 4))
+test('Standard deck = 52 cards (no jokers)', () => assert(deckMod.buildDeck(false).length === 52))
+test('All 4 suits present', () => assert(new Set(deckMod.buildDeck(false).map(c => c.suit)).size === 4))
 test('Shuffle is not deterministic', () => {
-  const a = deckMod.buildDeck(), b = deckMod.buildDeck()
-  assert(!a.every((c,i)=>c.rank===b[i].rank&&c.suit===b[i].suit))
+  const a = deckMod.buildDeck(false), b = deckMod.buildDeck(false)
+  assert(!a.every((c,i) => c.rank === b[i].rank && c.suit === b[i].suit))
 })
 
 console.log('\n-- RULES --')
-test('Classic Uganda: 7 cards per player', () => assert(rules.getRules('classic_uganda').handSize === 7))
-test('Classic Uganda: 2-card penalty',     () => assert(rules.getRules('classic_uganda').twoCardEffect === 'pick2'))
-test('Classic Uganda: 3-card penalty',     () => assert(rules.getRules('classic_uganda').threeCardEffect === 'pick3'))
-test('Classic Uganda: 8 skips (not suit pick)', () => assert(rules.getRules('classic_uganda').eightEffect === 'skip'))
-test('Classic Uganda: J skips',            () => assert(rules.getRules('classic_uganda').jackEffect === 'skip'))
-test('Classic Uganda: Ace of Spades cancels penalty', () => assert(rules.getRules('classic_uganda').aceOfSpadesEffect === 'cancel_penalty'))
-test('Classic Uganda: any 7 cuts',         () => assert(rules.getRules('classic_uganda').cutterCard.suit === null))
-test('Joker Challenge: includes Jokers',   () => assert(rules.getRules('joker_challenge').includeJokers === true))
+test('Classic: 7 cards per player', () => assert(rules.getRules('classic').handSize === 7))
+test('Classic: no jokers',           () => assert(rules.getRules('classic').includeJokers === false))
+test('Classic: 2 = pick2',           () => assert(rules.getRules('classic').twoCardEffect === 'pick2'))
+test('Classic: 3 = normal (no effect)', () => assert(rules.getRules('classic').threeCardEffect === 'none'))
+test('Classic: 8 = skip',            () => assert(rules.getRules('classic').eightEffect === 'skip'))
+test('Classic: J = skip',            () => assert(rules.getRules('classic').jackEffect === 'skip'))
+test('Classic: A = suit pick',       () => assert(rules.getRules('classic').aceEffect === 'suit_pick'))
+test('Classic: A♠ no cancel',        () => assert(rules.getRules('classic').aceOfSpadesEffect === 'none'))
+test('Classic: 7 cuts, no threshold',() => assert(rules.getRules('classic').cutThreshold === Infinity))
 
 console.log('\n-- GAME CREATION --')
 test('7 cards dealt per player', () => {
   const st = engine.newGame(['p1','p2'])
   assert(st.hands.p1.length === 7 && st.hands.p2.length === 7)
 })
-test('Draw pile = 37', () => {
+test('Draw pile = 37 (52 - 2*7 - 1)', () => {
   const st = engine.newGame(['p1','p2'])
   assert(st.drawPile.length === 37, 'got ' + st.drawPile.length)
 })
-test('Opponents hand hidden', () => {
+test('View hides opponent hand', () => {
   const st = engine.newGame(['p1','p2'])
-  const v = engine.viewFor(st, 'p1')
+  const v  = engine.viewFor(st, 'p1')
   assert(Array.isArray(v.yourHand) && typeof v.others.p2 === 'number')
 })
 
 console.log('\n-- LEGAL MOVES --')
-test('Same suit = playable',          () => { const st=mkState('5','♠'); assert(validation.canPlayCard(st,{rank:'3',suit:'♠'},st.rules)) })
-test('Same rank = playable',          () => { const st=mkState('5','♥'); assert(validation.canPlayCard(st,{rank:'5',suit:'♣'},st.rules)) })
-test('8 always playable',             () => { const st=mkState('K','♥'); assert(validation.canPlayCard(st,{rank:'8',suit:'♣'},st.rules)) })
-test('Non-matching not playable',     () => { const st=mkState('5','♥'); assert(!validation.canPlayCard(st,{rank:'3',suit:'♣'},st.rules)) })
-test('Penalty: only 2 or 3 stacks',  () => {
-  const st=mkState('2','♠'); st.pendingDraws=2
-  assert(validation.canPlayCard(st,{rank:'2',suit:'♥'},st.rules), '2 should stack')
-  assert(validation.canPlayCard(st,{rank:'3',suit:'♠'},st.rules), '3 should stack on 2')
-  assert(!validation.canPlayCard(st,{rank:'5',suit:'♠'},st.rules), '5 should not play during penalty')
+test('Same suit = playable',       () => { const st=mkState('5',SP_SUIT); assert(validation.canPlayCard(st,{rank:'3',suit:SP_SUIT},st.rules)) })
+test('Same rank = playable',       () => { const st=mkState('5',HT);     assert(validation.canPlayCard(st,{rank:'5',suit:CL},st.rules)) })
+test('Ace plays on anything',      () => { const st=mkState('K',HT);     assert(validation.canPlayCard(st,{rank:'A',suit:DM},st.rules)) })
+test('8 always playable',          () => { const st=mkState('K',HT);     assert(validation.canPlayCard(st,{rank:'8',suit:CL},st.rules)) })
+test('J always playable',          () => { const st=mkState('K',HT);     assert(validation.canPlayCard(st,{rank:'J',suit:DM},st.rules)) })
+test('Non-matching not playable',  () => { const st=mkState('5',HT);     assert(!validation.canPlayCard(st,{rank:'3',suit:CL},st.rules)) })
+test('3 is a normal card (not special)', () => {
+  // 3 should NOT be playable when there is a pending pick-2
+  const st = mkState('2',SP_SUIT); st.pendingDraws = 2
+  assert(!validation.canPlayCard(st,{rank:'3',suit:SP_SUIT},st.rules), '3 should not stack on 2')
 })
-test('A of Spades cancels penalty', () => {
-  const st=mkState('2','♠'); st.pendingDraws=2
-  assert(validation.canPlayCard(st,{rank:'A',suit:'♠'},st.rules), 'A♠ should cancel penalty')
+test('Penalty: only 2 stacks on 2', () => {
+  const st = mkState('2',SP_SUIT); st.pendingDraws = 2
+  assert(validation.canPlayCard(st,{rank:'2',suit:HT},st.rules), '2 should stack')
+  assert(!validation.canPlayCard(st,{rank:'5',suit:SP_SUIT},st.rules), '5 should not play during penalty')
 })
 
 console.log('\n-- SPECIAL CARD EFFECTS --')
 test('2 sets pendingDraws=2', () => {
-  const st = mkState('2','♠',[{rank:'2',suit:'♠'},{rank:'3',suit:'♥'}])
-  const r = engine.playCard(st,'p1',{rank:'2',suit:'♠'})
-  assert(!r.error,r.error); assert(r.state.pendingDraws===2,'got '+r.state.pendingDraws)
+  const st = mkState('2',SP_SUIT,[{rank:'2',suit:SP_SUIT},{rank:'3',suit:HT}])
+  const r  = engine.playCard(st,'p1',{rank:'2',suit:SP_SUIT})
+  assert(!r.error, r.error)
+  assert(r.state.pendingDraws === 2, 'got ' + r.state.pendingDraws)
 })
-test('3 sets pendingDraws=3', () => {
-  const st = mkState('3','♠',[{rank:'3',suit:'♠'},{rank:'5',suit:'♥'}])
-  const r = engine.playCard(st,'p1',{rank:'3',suit:'♠'})
-  assert(!r.error,r.error); assert(r.state.pendingDraws===3,'got '+r.state.pendingDraws)
+test('2+2 stack to 4', () => {
+  const st = mkState('2',SP_SUIT,null,[{rank:'2',suit:HT},{rank:'K',suit:HT}])
+  st.pendingDraws = 2; st.turnIndex = 1
+  const r = engine.playCard(st,'p2',{rank:'2',suit:HT})
+  assert(!r.error, r.error)
+  assert(r.state.pendingDraws === 4, 'got ' + r.state.pendingDraws)
 })
-test('2 then 3 stack to 5', () => {
-  const st = mkState('2','♠',null,[{rank:'3',suit:'♦'},{rank:'K',suit:'♥'}])
-  st.pendingDraws=2; st.turnIndex=1
-  const r = engine.playCard(st,'p2',{rank:'3',suit:'♦'})
-  assert(!r.error,r.error); assert(r.state.pendingDraws===5,'got '+r.state.pendingDraws)
+test('8 skips opponent', () => {
+  const st = mkState('5',SP_SUIT,[{rank:'8',suit:CL},{rank:'2',suit:HT}])
+  const r  = engine.playCard(st,'p1',{rank:'8',suit:CL})
+  assert(!r.error, r.error)
+  assert(!r.state.awaitingSuitPick, '8 should NOT trigger suit pick')
 })
-test('8 skips next player (no suit pick)', () => {
-  const st = mkState('5','♠',[{rank:'8',suit:'♣'},{rank:'2',suit:'♥'}])
-  const before = st.turnIndex
-  const r = engine.playCard(st,'p1',{rank:'8',suit:'♣'})
-  assert(!r.error,r.error)
-  // Turn should have advanced by 2 (skipped p2, back to p1) or moved to p1 again
-  assert(!r.state.awaitingSuitPick,'8 should NOT trigger suit pick')
-})
-test('J skips next player', () => {
-  const st = mkState('J','♠',[{rank:'J',suit:'♠'},{rank:'3',suit:'♦'}])
-  const r = engine.playCard(st,'p1',{rank:'J',suit:'♠'})
-  assert(!r.error,r.error)
-  assert(!r.state.awaitingSuitPick,'J should not trigger suit pick')
+test('J skips opponent', () => {
+  const st = mkState('J',SP_SUIT,[{rank:'J',suit:SP_SUIT},{rank:'3',suit:DM}])
+  const r  = engine.playCard(st,'p1',{rank:'J',suit:SP_SUIT})
+  assert(!r.error, r.error)
+  assert(!r.state.awaitingSuitPick, 'J should not trigger suit pick')
 })
 test('A triggers suit pick', () => {
-  const st = mkState('A','♠',[{rank:'A',suit:'♠'},{rank:'3',suit:'♦'}])
-  const r = engine.playCard(st,'p1',{rank:'A',suit:'♠'})
-  assert(!r.error,r.error)
-  assert(r.state.pendingDraws===0,'A of Spades should cancel penalty')
-  assert(r.state.awaitingSuitPick===true,'A should trigger suit pick')
+  const st = mkState('A',HT,[{rank:'A',suit:HT},{rank:'3',suit:DM}])
+  const r  = engine.playCard(st,'p1',{rank:'A',suit:HT})
+  assert(!r.error, r.error)
+  assert(r.state.awaitingSuitPick === true, 'A should trigger suit pick')
 })
-test('A of Hearts triggers suit pick without cancel', () => {
-  // A of Hearts played normally (no pending penalty) triggers suit pick
-  const st = mkState('A','♥',[{rank:'A',suit:'♥'},{rank:'3',suit:'♦'}])
-  const r = engine.playCard(st,'p1',{rank:'A',suit:'♥'})
-  assert(!r.error,r.error)
-  assert(r.state.pendingDraws===0,'A♥ should not change pendingDraws')
-  assert(r.state.awaitingSuitPick===true,'A♥ should trigger suit pick')
+test('A of Spades = same as any Ace (no cancel)', () => {
+  const st = mkState('2',SP_SUIT,[{rank:'A',suit:SP_SUIT}])
+  st.pendingDraws = 2
+  // A♠ should NOT be playable during pick-2 penalty (no cancel mechanic)
+  assert(!validation.canPlayCard(st,{rank:'A',suit:SP_SUIT},st.rules), 'A♠ should not cancel penalty')
 })
 test('chooseSuit changes activeSuit', () => {
-  const st = mkState('A','♠'); st.awaitingSuitPick=true
-  const r = engine.chooseSuit(st,'p1','♥')
-  assert(!r.error,r.error); assert(r.state.activeSuit==='♥')
+  const st = mkState('A',SP_SUIT); st.awaitingSuitPick = true
+  const r  = engine.chooseSuit(st,'p1',HT)
+  assert(!r.error, r.error)
+  assert(r.state.activeSuit === HT, 'got ' + r.state.activeSuit)
 })
 
 console.log('\n-- WINNING --')
 test('Empty hand = winner', () => {
-  const st = mkState('5','♠',[{rank:'5',suit:'♠'}])
-  const r = engine.playCard(st,'p1',{rank:'5',suit:'♠'})
-  assert(!r.error,r.error); assert(r.state.winner==='p1')
+  const st = mkState('5',SP_SUIT,[{rank:'5',suit:SP_SUIT}])
+  const r  = engine.playCard(st,'p1',{rank:'5',suit:SP_SUIT})
+  assert(!r.error, r.error)
+  assert(r.state.winner === 'p1')
 })
 test('No winner when cards remain', () => {
-  const st = mkState('5','♠',[{rank:'5',suit:'♠'},{rank:'3',suit:'♦'}])
-  const r = engine.playCard(st,'p1',{rank:'5',suit:'♠'})
-  assert(!r.error,r.error); assert(!r.state.winner)
+  const st = mkState('5',SP_SUIT,[{rank:'5',suit:SP_SUIT},{rank:'3',suit:DM}])
+  const r  = engine.playCard(st,'p1',{rank:'5',suit:SP_SUIT})
+  assert(!r.error, r.error)
+  assert(!r.state.winner)
 })
 
-console.log('\n-- CUTTING (any 7) --')
-test('Cannot cut without a 7', () => {
-  const st = mkState('5','♠',[{rank:'3',suit:'♥'},{rank:'2',suit:'♦'}])
+console.log('\n-- CHOPPER (7) --')
+test('Cannot chop without a 7', () => {
+  const st = mkState('5',SP_SUIT,[{rank:'3',suit:HT},{rank:'2',suit:DM}])
   assert(engine.attemptCut(st,'p1').error)
 })
-test('Can cut with 7 of Hearts', () => {
-  // p1 has 7♥ + 2♥ + 3♦ = after cut: 2(20) + 3(30) = 50
-  // p2 has K♥ + A♣ = 13 + 15 = 28  → p2 wins (cutter loses because 50 > 28)
-  const st = mkState('5','♠',
-    [{rank:'7',suit:'♥'},{rank:'2',suit:'♥'},{rank:'3',suit:'♦'}],
-    [{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}]
+test('Can chop with any 7 (no threshold)', () => {
+  // p1 hand total = 20+30+13 = 63 — no threshold, should still be allowed
+  const st = mkState('5',SP_SUIT,
+    [{rank:'7',suit:HT},{rank:'2',suit:HT},{rank:'3',suit:DM},{rank:'K',suit:CL}],
+    [{rank:'4',suit:SP_SUIT},{rank:'5',suit:HT}]
   )
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p2','cutter had higher hand, should lose')
+  assert(!r.error, r.error)
+  // p1 after removing 7: 2(20)+3(3)+K(13)=36, p2: 4+5=9 → p2 wins
+  assert(r.state.winner === 'p2', 'p2 had lower hand')
 })
-test('Can cut with 7 of Spades and win (lower hand)', () => {
-  // p1 has 7♠ + 2♥ = after cut: 2(20) = 20
-  // p2 has K♥ + A♣ = 13+15 = 28  → p1 wins (strictly lower)
-  const st = mkState('5','♠',
-    [{rank:'7',suit:'♠'},{rank:'2',suit:'♥'}],
-    [{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}]
+test('Chop wins when cutter has lower hand', () => {
+  const st = mkState('5',SP_SUIT,
+    [{rank:'7',suit:SP_SUIT},{rank:'4',suit:HT}],  // after cut: 4pts
+    [{rank:'K',suit:HT},{rank:'Q',suit:DM}]        // 13+12=25pts
   )
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p1','p1 had lower hand, should win')
+  assert(!r.error, r.error)
+  assert(r.state.winner === 'p1', 'p1 had lower hand, should win')
 })
-test('Cut fails: opponent has lower hand', () => {
-  // p1 has 7♦ + K♥ + A♣ = after cut: 13+15 = 28
-  // p2 has 4♣ + 5♥ = 4+5 = 9  → p2 wins
-  const st = mkState('5','♠',
-    [{rank:'7',suit:'♦'},{rank:'K',suit:'♥'},{rank:'A',suit:'♣'}],
-    [{rank:'4',suit:'♣'},{rank:'5',suit:'♥'}]
+test('Chop tie — cutter loses', () => {
+  const st = mkState('5',SP_SUIT,
+    [{rank:'7',suit:DM},{rank:'5',suit:HT}],  // after cut: 5pts
+    [{rank:'5',suit:CL},{rank:'4',suit:SP_SUIT},{rank:'9',suit:HT}] // 5+4=9? no, 5pts? wait: 5+4=9 no... 5=5. tie needs same
   )
+  // Make it a true tie: p1=5, p2=5
+  st.hands.p1 = [{rank:'7',suit:DM},{rank:'5',suit:HT}]  // after cut: 5
+  st.hands.p2 = [{rank:'5',suit:CL}]                     // 5
   const r = engine.attemptCut(st,'p1')
-  assert(!r.error,r.error); assert(r.state.winner==='p2','p2 had lower hand')
+  assert(!r.error, r.error)
+  assert(r.state.winner === 'p2', 'cutter loses on tie')
 })
 
 console.log('\n-- ILLEGAL MOVES --')
-test('Cannot play out of turn',    () => { const st=mkState('5','♠'); st.hands.p2=[{rank:'5',suit:'♠'}]; assert(engine.playCard(st,'p2',{rank:'5',suit:'♠'}).error) })
-test('Cannot play card not in hand', () => { const st=mkState('5','♠',[{rank:'3',suit:'♥'}]); assert(engine.playCard(st,'p1',{rank:'5',suit:'♠'}).error) })
-test('Cannot play non-matching',   () => { const st=mkState('5','♥',[{rank:'3',suit:'♣'}]); assert(engine.playCard(st,'p1',{rank:'3',suit:'♣'}).error) })
+test('Cannot play out of turn',       () => { const st=mkState('5',SP_SUIT); st.hands.p2=[{rank:'5',suit:SP_SUIT}]; assert(engine.playCard(st,'p2',{rank:'5',suit:SP_SUIT}).error) })
+test('Cannot play card not in hand',  () => { const st=mkState('5',SP_SUIT,[{rank:'3',suit:HT}]); assert(engine.playCard(st,'p1',{rank:'5',suit:SP_SUIT}).error) })
+test('Cannot play non-matching card', () => { const st=mkState('5',HT,[{rank:'3',suit:CL}]); assert(engine.playCard(st,'p1',{rank:'3',suit:CL}).error) })
 
 console.log('\n=============================')
-console.log('Results: ' + pass + ' passed, ' + fail + ' failed')
+console.log(`Results: ${pass} passed, ${fail} failed`)
 if (fail > 0) { console.error('FAILED'); process.exit(1) }
 else { console.log('ALL TESTS PASSED'); process.exit(0) }

@@ -1,94 +1,81 @@
 /**
- * Matatu engine — authentic Ugandan Matatu card game.
+ * engine.js — Matatu game engine (matatu.pro rules)
  *
- * Key differences from generic shedding games:
- *  - 7 cards per player (Classic Uganda)
- *  - 2 forces next player to pick 2 (stackable)
- *  - 7 (of Spades) enables the cutting mechanism
- *  - 8 is wild (suit pick, configurable extra turn)
- *  - J: configurable (draw2+skip OR extra turn)
- *  - A: suit pick + skip next player
- *  - K: Kampala (all opponents pick 1)
- *  - Q: Reverse direction
- *  - Cryptographically secure shuffle
+ * Rules summary:
+ *   52 cards, no jokers. 7 cards per player.
+ *   Match by suit or rank.
+ *   2  → Pick 2 (stackable)
+ *   8  → Skip opponent (play again)
+ *   J  → Skip opponent (play again)
+ *   A  → Change suit (plays on anything)
+ *   7  → Chopper — ends round; lowest hand total wins
+ *   All other cards → normal
  *
- * All game state lives server-side. Clients receive only their own hand.
+ * Server-authoritative: all logic runs here, clients receive only their view.
  */
 
-const { buildDeck, cardId, sameCard } = require('./matatuDeck');
-const { getRules }                     = require('./matatuRules');
-const { canPlayCard, canCut, playerOwnsCard } = require('./matatuValidation');
+const { buildDeck, cardId, sameCard } = require('./matatuDeck')
+const { getRules }                     = require('./matatuRules')
+const { canPlayCard, canCut, playerOwnsCard } = require('./matatuValidation')
 
 // ---------------------------------------------------------------------------
 // Game creation
 // ---------------------------------------------------------------------------
-
 function newGame(playerIds, options = {}) {
-  const rules    = getRules(options.ruleMode || 'classic_uganda');
-  const deck     = buildDeck(rules.includeJokers);
+  const ruleMode = options.ruleMode || 'classic'
+  const rules    = getRules(ruleMode)
+  const deck     = buildDeck(false) // no jokers
 
-  // Deal hands
-  const hands = {};
+  const hands = {}
   for (const pid of playerIds) {
-    hands[pid] = deck.splice(0, rules.handSize);
+    hands[pid] = deck.splice(0, rules.handSize)
   }
 
-  // First card for the discard pile — avoid special cards
-  let first;
-  const startIdx = deck.findIndex(c => !rules.invalidStartCards.includes(c.rank) && !c.isJoker);
-  first = deck.splice(startIdx === -1 ? 0 : startIdx, 1)[0];
+  // First discard — avoid specials
+  const startIdx = deck.findIndex(c => !rules.invalidStartCards.includes(c.rank))
+  const first    = deck.splice(startIdx === -1 ? 0 : startIdx, 1)[0]
 
   return {
-    // Players
-    playerIds:      [...playerIds],
+    playerIds:        [...playerIds],
     hands,
-    // Piles
-    drawPile:       deck,
-    matchPile:      [first],
-    // Active state
-    activeSuit:     first.suit,
-    activeRank:     first.rank,
-    // Turn state
-    turnIndex:      0,
-    direction:      1,
-    pendingDraws:   0,     // accumulated draw penalty
-    pendingSkip:    false,
+    drawPile:         deck,
+    matchPile:        [first],
+    activeSuit:       first.suit,
+    activeRank:       first.rank,
+    turnIndex:        0,
+    direction:        1,
+    pendingDraws:     0,
+    pendingSkip:      false,
     awaitingSuitPick: false,
-    // Cut state
-    cutAttempted:   false,
-    // Result
-    winner:         null,
-    cutResult:      null,
-    // Rules
+    winner:           null,
+    cutResult:        null,
     rules,
-    ruleMode:       options.ruleMode || 'classic_uganda',
-    // Logs
-    log:      [`Game started (${rules.name}). First card: ${cardId(first)}`],
-    moveLog:  [{ type: 'start', card: first, ts: Date.now() }],
-  };
+    ruleMode,
+    lastEvent:        null,
+    log:              [`Game started. First card: ${cardId(first)}`],
+    moveLog:          [{ type: 'start', card: first, ts: Date.now() }],
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
-
 function currentPlayer(state) {
-  return state.playerIds[state.turnIndex];
+  return state.playerIds[state.turnIndex]
 }
 
 function topCard(state) {
-  return state.matchPile[state.matchPile.length - 1];
+  return state.matchPile[state.matchPile.length - 1]
 }
 
 function playableCards(state, playerId) {
-  const rules = state.rules;
-  return (state.hands[playerId] || []).filter(c => canPlayCard(state, c, rules));
+  return (state.hands[playerId] || []).filter(c => canPlayCard(state, c, state.rules))
 }
 
 function viewFor(state, viewerId) {
-  const others = {};
+  const others = {}
   for (const pid of state.playerIds) {
-    if (pid !== viewerId) others[pid] = state.hands[pid]?.length || 0;
+    if (pid !== viewerId) others[pid] = state.hands[pid]?.length || 0
   }
   return {
     playerIds:        state.playerIds,
@@ -107,106 +94,59 @@ function viewFor(state, viewerId) {
     lastEvent:        state.lastEvent || null,
     log:              state.log.slice(-30),
     ruleMode:         state.ruleMode,
-    rules: {
-      handSize:      state.rules.handSize,
-      twoCardEffect: state.rules.twoCardEffect,
-      jackEffect:    state.rules.jackEffect,
-      sevenCutting:  state.rules.sevenCutting,
-    },
-    // Can current player cut?
-    canCut: viewerId === currentPlayer(state)
-      ? canCut(state, viewerId, state.rules).can
-      : false,
-  };
+    canCut:           viewerId === currentPlayer(state)
+                        ? canCut(state, viewerId, state.rules).can
+                        : false,
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
-
 function drawFrom(state, pid, count) {
   for (let i = 0; i < count; i++) {
     if (state.drawPile.length === 0) {
-      // Recycle discard pile — keep the top card
-      const top = state.matchPile.pop();
-      const { buildDeck: _, secureShuffle } = require('./matatuDeck');
-      // Simple recycle without re-shuffle for speed; could add shuffle here
-      state.drawPile = [...state.matchPile].reverse();
-      state.matchPile = [top];
-      if (state.drawPile.length === 0) break;
+      // Recycle discard pile
+      const top = state.matchPile.pop()
+      state.drawPile = [...state.matchPile].reverse()
+      state.matchPile = [top]
+      if (state.drawPile.length === 0) break
     }
-    state.hands[pid].push(state.drawPile.pop());
+    state.hands[pid].push(state.drawPile.pop())
   }
 }
 
 function advanceTurn(state, steps = 1) {
-  const n = state.playerIds.length;
-  state.turnIndex = (state.turnIndex + steps * state.direction + n * 100) % n;
+  const n = state.playerIds.length
+  state.turnIndex = ((state.turnIndex + steps * state.direction) % n + n) % n
 }
 
 function applySpecialEffect(state, card, playedBy) {
-  const { rules } = state;
-  const n = state.playerIds.length;
-
   switch (card.rank) {
     case '2':
-      // Pick 2 penalty — stackable
-      state.pendingDraws += 2;
-      state.pendingSkip  = true;
-      advanceTurn(state, 2);
-      state.log.push(`2♠ played — next player picks ${state.pendingDraws} card(s).`);
-      state.lastEvent = { type: 'pick2', by: playedBy, pending: state.pendingDraws };
-      break;
-
-    case '3':
-      // Pick 3 penalty — stackable with 2s
-      state.pendingDraws += 3;
-      state.pendingSkip  = true;
-      advanceTurn(state, 2);
-      state.log.push(`3 played — next player picks ${state.pendingDraws} card(s).`);
-      state.lastEvent = { type: 'pick3', by: playedBy, pending: state.pendingDraws };
-      break;
+      state.pendingDraws += 2
+      state.pendingSkip   = true
+      advanceTurn(state, 2)
+      state.log.push(`2 played — next player picks ${state.pendingDraws}.`)
+      state.lastEvent = { type: 'pick2', by: playedBy, pending: state.pendingDraws }
+      break
 
     case '8':
-      // Skip next player (no suit pick for 8 in authentic rules)
-      advanceTurn(state, 2);
-      state.log.push(`8 played — next player skipped.`);
-      state.lastEvent = { type: 'skip', by: playedBy };
-      break;
-
     case 'J':
-      // Skip next player
-      advanceTurn(state, 2);
-      state.log.push(`J played — next player skipped.`);
-      state.lastEvent = { type: 'skip', by: playedBy };
-      break;
+      advanceTurn(state, 2)
+      state.log.push(`${card.rank} played — opponent skipped.`)
+      state.lastEvent = { type: 'skip', by: playedBy }
+      break
 
     case 'A':
-      // Ace of Spades: cancels any pending penalty + pick suit
-      if (card.suit === '♠' && rules.aceOfSpadesEffect === 'cancel_penalty') {
-        state.pendingDraws = 0;
-        state.pendingSkip  = false;
-        state.log.push(`A♠ played — penalty cancelled! Pick a suit.`);
-      } else {
-        state.log.push(`A played — pick a suit.`);
-      }
-      state.awaitingSuitPick = true;
-      state.lastEvent = { type: 'awaitSuit', by: playedBy };
-      break;
-
-    case 'JOKER':
-      if (rules.includeJokers) {
-        state.pendingDraws += (rules.jokerPenalty || 5);
-        state.pendingSkip  = true;
-        advanceTurn(state, 2);
-        state.log.push(`JOKER — next player picks ${rules.jokerPenalty} cards!`);
-        state.lastEvent = { type: 'joker', by: playedBy };
-      }
-      break;
+      state.awaitingSuitPick = true
+      state.log.push(`Ace played — pick a suit.`)
+      state.lastEvent = { type: 'awaitSuit', by: playedBy }
+      break
 
     default:
-      // K, Q, and number cards — normal play, advance turn
-      advanceTurn(state, 1);
+      // Normal card
+      advanceTurn(state, 1)
   }
 }
 
@@ -215,152 +155,142 @@ function applySpecialEffect(state, card, playedBy) {
 // ---------------------------------------------------------------------------
 
 /**
- * Called at the start of a player's turn to apply any pending penalties.
+ * beginTurn — apply any pending penalties at the start of a player's turn.
  */
 function beginTurn(state, playerId) {
-  if (state.winner)                       return { error: 'Game is over' };
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
+  if (state.winner)                      return { error: 'Game is over' }
+  if (currentPlayer(state) !== playerId) return { error: 'Not your turn' }
 
-  let drew = 0;
+  let drew = 0
   if (state.pendingDraws > 0) {
-    drew = state.pendingDraws;
-    drawFrom(state, playerId, drew);
-    state.pendingDraws = 0;
-    state.log.push(`${playerId} drew ${drew} penalty card(s).`);
+    drew = state.pendingDraws
+    drawFrom(state, playerId, drew)
+    state.pendingDraws = 0
+    state.log.push(`${playerId} drew ${drew} penalty card(s).`)
   }
   if (state.pendingSkip) {
-    state.pendingSkip = false;
-    advanceTurn(state, 1);
-    state.log.push(`${playerId} was skipped.`);
-    return { state, skipped: true, drew };
+    state.pendingSkip = false
+    advanceTurn(state, 1)
+    state.log.push(`${playerId}'s turn was skipped.`)
+    return { state, skipped: true, drew }
   }
-  return { state, drew };
+  return { state, drew }
 }
 
 /**
- * Play a card from a player's hand.
+ * playCard — play a card from the player's hand.
  */
 function playCard(state, playerId, card, suitChoice) {
-  if (state.winner)                       return { error: 'Game is over' };
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
-  if (state.awaitingSuitPick)             return { error: 'Choose a suit first' };
-  if (!playerOwnsCard(state, playerId, card)) return { error: 'Card not in your hand' };
-  if (!canPlayCard(state, card, state.rules))  return { error: `Cannot play that card — must match ${state.activeRank} or ${state.activeSuit}` };
+  if (state.winner)                            return { error: 'Game is over' }
+  if (currentPlayer(state) !== playerId)       return { error: 'Not your turn' }
+  if (state.awaitingSuitPick)                  return { error: 'Choose a suit first' }
+  if (!playerOwnsCard(state, playerId, card))  return { error: 'Card not in your hand' }
+  if (!canPlayCard(state, card, state.rules))  return { error: `Cannot play that card` }
 
   // Remove from hand
-  const hand = state.hands[playerId];
-  const idx  = hand.findIndex(c => sameCard(c, card));
-  hand.splice(idx, 1);
+  const hand = state.hands[playerId]
+  const idx  = hand.findIndex(c => sameCard(c, card))
+  hand.splice(idx, 1)
 
-  // Add to discard pile
-  state.matchPile.push(card);
-  if (!card.isJoker) {
-    state.activeRank = card.rank;
-    state.activeSuit = card.suit;
-  }
-  state.log.push(`${playerId} played ${cardId(card)}`);
-  if (!state.moveLog) state.moveLog = [];
-  state.moveLog.push({ type: 'play', playerId, card, ts: Date.now() });
+  // Add to discard
+  state.matchPile.push(card)
+  state.activeRank = card.rank
+  state.activeSuit = card.suit
 
-  // Win check — empty hand
+  state.log.push(`${playerId} played ${cardId(card)}`)
+  if (!state.moveLog) state.moveLog = []
+  state.moveLog.push({ type: 'play', playerId, card, ts: Date.now() })
+
+  // Win by empty hand
   if (hand.length === 0) {
-    state.winner = playerId;
-    state.log.push(`${playerId} shed all cards — WINNER!`);
-    state.lastEvent = { type: 'win', by: playerId };
-    return { state };
+    state.winner    = playerId
+    state.lastEvent = { type: 'win', by: playerId }
+    state.log.push(`${playerId} wins by emptying hand!`)
+    return { state }
   }
 
-  // Apply special card effect
-  applySpecialEffect(state, card, playerId);
+  applySpecialEffect(state, card, playerId)
 
-  // If 8 or A was played with an inline suitChoice, resolve immediately
+  // Inline suit choice for Ace
   if (state.awaitingSuitPick && suitChoice) {
-    return chooseSuit(state, playerId, suitChoice);
+    return chooseSuit(state, playerId, suitChoice)
   }
-
-  return { state };
-}
-
-/**
- * Choose a suit after playing an 8 or Ace.
- */
-function chooseSuit(state, playerId, suit) {
-  const SUITS = ['\u2660', '\u2665', '\u2666', '\u2663']
-  if (!state.awaitingSuitPick)            return { error: 'No suit pick pending' }
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' }
-  if (!SUITS.includes(suit))              return { error: 'Invalid suit' }
-
-  state.activeSuit       = suit
-  state.awaitingSuitPick = false
-  state.log.push(`${playerId} called ${suit}.`)
-
-  // After Ace, advance turn normally
-  advanceTurn(state, 1)
 
   return { state }
 }
 
 /**
- * Draw a card when the player has no playable cards (or chooses to draw).
+ * chooseSuit — called after playing an Ace.
  */
-function drawCard(state, playerId) {
-  if (state.winner)                       return { error: 'Game is over' };
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
-  if (state.awaitingSuitPick)             return { error: 'Choose a suit first' };
+function chooseSuit(state, playerId, suit) {
+  const VALID = ['\u2660', '\u2665', '\u2666', '\u2663']
+  if (!state.awaitingSuitPick)           return { error: 'No suit pick pending' }
+  if (currentPlayer(state) !== playerId) return { error: 'Not your turn' }
+  if (!VALID.includes(suit))             return { error: 'Invalid suit' }
 
-  drawFrom(state, playerId, 1);
-  state.log.push(`${playerId} drew a card.`);
-  if (!state.moveLog) state.moveLog = [];
-  state.moveLog.push({ type: 'draw', playerId, ts: Date.now() });
-
-  // If the drawn card is playable, player may still play this turn
-  const drawn = state.hands[playerId][state.hands[playerId].length - 1];
-  if (canPlayCard(state, drawn, state.rules)) {
-    state.lastEvent = { type: 'drewPlayable', by: playerId };
-    return { state, drewPlayable: true };
-  }
-
-  advanceTurn(state, 1);
-  return { state };
+  state.activeSuit       = suit
+  state.awaitingSuitPick = false
+  state.log.push(`${playerId} called ${suit}.`)
+  advanceTurn(state, 1)
+  return { state }
 }
 
 /**
- * Attempt a cut using the 7 of Spades (or configured cutter card).
+ * drawCard — draw one card when no legal play is available.
+ */
+function drawCard(state, playerId) {
+  if (state.winner)                      return { error: 'Game is over' }
+  if (currentPlayer(state) !== playerId) return { error: 'Not your turn' }
+  if (state.awaitingSuitPick)            return { error: 'Choose a suit first' }
+
+  drawFrom(state, playerId, 1)
+  state.log.push(`${playerId} drew a card.`)
+  if (!state.moveLog) state.moveLog = []
+  state.moveLog.push({ type: 'draw', playerId, ts: Date.now() })
+
+  const drawn = state.hands[playerId][state.hands[playerId].length - 1]
+  if (canPlayCard(state, drawn, state.rules)) {
+    state.lastEvent = { type: 'drewPlayable', by: playerId }
+    return { state, drewPlayable: true }
+  }
+
+  advanceTurn(state, 1)
+  return { state }
+}
+
+/**
+ * attemptCut — play the chopper (7) to end the round.
  */
 function attemptCut(state, playerId) {
-  if (state.winner)                       return { error: 'Game is over' };
-  if (currentPlayer(state) !== playerId)  return { error: 'Not your turn' };
+  if (state.winner)                      return { error: 'Game is over' }
+  if (currentPlayer(state) !== playerId) return { error: 'Not your turn' }
 
-  const cutCheck = canCut(state, playerId, state.rules);
-  if (!cutCheck.can)  return { error: cutCheck.reason };
+  const check = canCut(state, playerId, state.rules)
+  if (!check.can) return { error: check.reason }
 
-  // Remove the 7 from the cutter's hand and play it
-  const hand = state.hands[playerId];
-  const sevenIdx = hand.findIndex(c => c.rank === '7');
-  const sevenCard = hand.splice(sevenIdx, 1)[0];
-  state.matchPile.push(sevenCard);
-  state.log.push(`${playerId} cut the round with ${sevenCard.rank}${sevenCard.suit}!`);
+  // Remove the 7 from hand and play it
+  const hand     = state.hands[playerId]
+  const sevenIdx = hand.findIndex(c => c.rank === '7')
+  const seven    = hand.splice(sevenIdx, 1)[0]
+  state.matchPile.push(seven)
+  state.log.push(`${playerId} played the CHOPPER (${cardId(seven)})!`)
 
-  const { resolveCut } = require('./matatuScoring');
-  const result = resolveCut(state, playerId, state.rules);
-  if (!result) return { error: 'Cut resolution failed' };
+  const { resolveCut } = require('./matatuScoring')
+  const result = resolveCut(state, playerId, state.rules)
+  if (!result) return { error: 'Cut resolution failed' }
 
-  state.winner       = result.winnerId;
-  state.cutResult    = result;
-  state.cutAttempted = true;
-  state.log.push(result.reason);
-  state.lastEvent = { type: 'cut', by: playerId, result };
+  state.winner    = result.winnerId
+  state.cutResult = result
+  state.lastEvent = { type: 'cut', by: playerId, result }
+  state.log.push(result.reason)
 
-  return { state, cutResult: result };
+  return { state, cutResult: result }
 }
 
 // ---------------------------------------------------------------------------
-// ELO (re-exported from scoring)
-// ---------------------------------------------------------------------------
-const { updateElo } = require('./matatuScoring');
+const { updateElo } = require('./matatuScoring')
 
 module.exports = {
   newGame, playCard, chooseSuit, drawCard, beginTurn, attemptCut,
-  canPlayCard, playableCards, viewFor, currentPlayer, topCard,
-  updateElo,
-};
+  canPlayCard, playableCards, viewFor, currentPlayer, topCard, updateElo,
+}
